@@ -1,7 +1,7 @@
 # Set up juggler
 
 These are instructions for Claude Code. A user who wants juggler set up opens a Claude Code session
-and says: "Read https://raw.githubusercontent.com/Rollhome/juggler/main/SETUP.md and set up juggler
+and says: "Read https://raw.githubusercontent.com/rollhome/juggler/main/SETUP.md and set up juggler
 for me." Claude, follow the steps below in order. Run
 each step's verification command and read its output before you move on. If a verification fails,
 stop, tell the user what failed and what you think the cause is, and fix it before continuing.
@@ -60,14 +60,14 @@ their global prefix is not writable and offer the standalone binary instead.
 target=linux-x64   # the value you mapped
 mkdir -p ~/.local/bin
 cd "$(mktemp -d)"
-curl -fsSLO "https://github.com/Rollhome/juggler/releases/latest/download/juggler-$target"
-curl -fsSLO "https://github.com/Rollhome/juggler/releases/latest/download/SHA256SUMS"
+curl -fsSLO "https://github.com/rollhome/juggler/releases/latest/download/juggler-$target"
+curl -fsSLO "https://github.com/rollhome/juggler/releases/latest/download/SHA256SUMS"
 grep " juggler-$target\$" SHA256SUMS | sha256sum -c -   # on macOS: shasum -a 256 -c -
 install -m 0755 "juggler-$target" ~/.local/bin/juggler
 ```
 
 The checksum line must print `OK`; if it does not, delete the download and stop. With the GitHub
-CLI, `gh attestation verify "juggler-$target" --repo Rollhome/juggler` also checks that the binary
+CLI, `gh attestation verify "juggler-$target" --repo rollhome/juggler` also checks that the binary
 was built by this repository's release workflow. If `~/.local/bin` is not on `PATH`, tell the user
 how to add it for their shell.
 
@@ -209,18 +209,18 @@ An account whose paths resolve to the same files as `~/.claude`'s is **linked**;
 **separate**, and each step below says what it needs. Do not replace a separate account's files
 with links unless the user asks for it.
 
-**A. The plugin (recommended).** One step for the skill and the MCP server, active for
-`~/.claude` and every linked account.
+**A. The skill, through the plugin (recommended).** Active for `~/.claude` and every linked
+account.
 
 ```sh
-claude plugin marketplace add Rollhome/juggler
+claude plugin marketplace add rollhome/juggler
 claude plugin install juggler@juggler
 ```
 
 For each separate account, install it there too:
 
 ```sh
-CLAUDE_CONFIG_DIR=<dir> claude plugin marketplace add Rollhome/juggler
+CLAUDE_CONFIG_DIR=<dir> claude plugin marketplace add rollhome/juggler
 CLAUDE_CONFIG_DIR=<dir> claude plugin install juggler@juggler
 ```
 
@@ -230,28 +230,19 @@ Verify, for `~/.claude` and with `CLAUDE_CONFIG_DIR=<dir>` in front for each sep
 claude plugin list
 ```
 
-`juggler@juggler` must be listed and enabled.
+`juggler@juggler` must be listed and enabled. Without the plugin, `juggler skill install` writes the
+same skill into `~/.claude/skills/juggler`, which linked accounts share; for each separate account,
+also run `juggler skill install --dir <dir>/skills/juggler`.
 
-**B. The MCP server and the skill separately.**
+**B. The MCP server (optional).** Read-only tools for status, picks and events.
 
 ```sh
 claude mcp add --transport stdio --scope user juggler -- juggler mcp
-juggler skill install
 ```
 
-A user-scope MCP server is stored per config directory, so repeat the `claude mcp add` line for
-every account in its own directory, with `CLAUDE_CONFIG_DIR=<dir>` in front. The skill is
-installed into `~/.claude/skills/juggler`, which linked accounts share. For each separate account,
-also run `juggler skill install --dir <dir>/skills/juggler`.
-
-Verify:
-
-```sh
-claude mcp get juggler
-test -f ~/.claude/skills/juggler/SKILL.md && echo skill installed
-```
-
-`claude mcp get` must show the server connected.
+A user-scope MCP server is stored per config directory, so repeat the line for every separate
+account with `CLAUDE_CONFIG_DIR=<dir>` in front. Verify with `claude mcp get juggler`, which must
+show the server connected.
 
 The new tools and the skill load in the next Claude Code session, not in this one.
 
@@ -292,7 +283,7 @@ Finish by telling the user, in a few lines:
 - that `juggler run` starts Claude Code on the best account, and
   `juggler run --model <model> -- claude -p "<prompt>"` does the same for a headless session;
 - that ceilings, pins and a fallback model are set in the config file, documented at
-  https://github.com/Rollhome/juggler/blob/main/docs/configuration.md (the config file's first line
+  https://github.com/rollhome/juggler/blob/main/docs/configuration.md (the config file's first line
   links the page for the installed version);
 - that after updating juggler, `juggler service install` restarts the daemon on the new version;
 - that the usage endpoint juggler reads is undocumented and may change, and that juggler is not

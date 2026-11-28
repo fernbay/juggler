@@ -37,7 +37,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           test "$(node -p "require('./package.json').version")" = "$version"
-          test "$(node -p "require('./.claude-plugin/plugin.json').version")" = "$version"
+          test "$(node -p "require('./plugin/.claude-plugin/plugin.json').version")" = "$version"
           # A prerelease leaves the marketplace on the latest stable tag.
           if [[ "$GITHUB_REF_NAME" != *-* ]]; then
             test "$(node -p "require('./.claude-plugin/marketplace.json').plugins[0].source.ref")" = "$GITHUB_REF_NAME"
@@ -64,7 +64,7 @@ jobs:
       - name: Pack the npm tarball
         run: |
           npm pack --pack-destination out
-          cp skills/juggler/SKILL.md out/
+          cp plugin/skills/juggler/SKILL.md out/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package

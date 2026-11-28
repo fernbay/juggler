@@ -10,7 +10,7 @@ pinned in `package.json`. `vp install` also enables a pre-commit hook that check
 
 ```sh
 curl -fsSL https://vite.plus | bash
-git clone https://github.com/Rollhome/juggler
+git clone https://github.com/rollhome/juggler
 cd juggler
 vp install
 ```
@@ -48,8 +48,8 @@ scripts/smoke.sh node dist/juggler.js
 file. For the standalone binary, `vp run compile` (needs Bun) then `scripts/smoke.sh dist/bin/juggler`.
 `scripts/smoke.sh` runs a built juggler in a throwaway `HOME` against a local usage stub.
 
-The marketplace serves the plugin from the latest release tag, so try a changed skill or MCP
-wiring from your checkout with `claude --plugin-dir .` instead.
+The marketplace serves the plugin from the latest release tag, so try a changed skill from
+your checkout with `claude --plugin-dir plugin` instead.
 
 Tests never touch a real `~/.claude`, real tokens or the real usage endpoint. Use a temporary
 `HOME`, fake `.credentials.json` files, and a stub HTTP layer or `JUGGLER_USAGE_URL` pointing at a

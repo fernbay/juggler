@@ -13,7 +13,7 @@
 
 [Unit]
 Description=juggler daemon: reads Claude subscription usage for routing
-Documentation=https://github.com/Rollhome/juggler
+Documentation=https://github.com/rollhome/juggler
 
 [Service]
 Type=exec

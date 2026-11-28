@@ -5,7 +5,12 @@
   "plugins": [
     {
       "name": "juggler",
-      "source": { "source": "github", "repo": "Rollhome/juggler", "ref": "v0.1.0" }
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/rollhome/juggler.git",
+        "path": "plugin",
+        "ref": "v0.1.0"
+      }
     }
   ]
 }

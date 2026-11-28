@@ -11,7 +11,7 @@ account for a new session. It never moves a running session. When this session w
 
 ## Reading usage
 
-Prefer the MCP tools when they are available; they are read-only.
+When the juggler MCP server is connected, prefer its read-only tools; otherwise use the CLI.
 
 | Question                                | MCP tool                                  | CLI                                   |
 | --------------------------------------- | ----------------------------------------- | ------------------------------------- |
@@ -61,7 +61,7 @@ means a bad model or command setting, not a limit: fix the command instead of re
 ## Changing configuration
 
 Configuration lives in one TOML file. Its first line links the documentation of every key for the
-installed version (also at https://github.com/Rollhome/juggler/blob/main/docs/configuration.md).
+installed version (also at https://github.com/rollhome/juggler/blob/main/docs/configuration.md).
 Show the user the change and ask before editing it, adding or removing accounts, or changing pins
 and ceilings. `juggler account add <name>` prints a sign-in command: give it to the user to run in
 their own terminal. Never sign in for them.
@@ -80,11 +80,11 @@ daemon and Claude Code.
 | Every probe fails while logins are fine       | The undocumented usage endpoint may have changed. Routing still works on shares and markers.                |
 | `another juggler daemon is running`           | Another daemon already holds the lock. That is expected when the service is installed.                      |
 | Old behaviour after an update                 | The daemon still runs the previous version. `juggler service install` restarts it on the new one.           |
-| Sessions use an API key instead               | `juggler run` removes `ANTHROPIC_API_KEY` and similar variables; sessions started without it keep them.     |
+| Sessions use an API key instead               | `juggler run` removes API key and token variables; sessions started without it keep them.                   |
 
 ## Rules
 
-- Never open, print or copy a `.credentials.json` file or a Keychain entry, and never repeat
-  anything that looks like a token.
+- Never open, print or copy a stored login or a Keychain entry, and never repeat anything that
+  looks like a token.
 - Do not start `juggler daemon` in the foreground of this session; use the service.
 - Do not run `juggler init --force` unless the user asks for it: it replaces the config.

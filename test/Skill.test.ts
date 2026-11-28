@@ -44,8 +44,8 @@ const writePackage = Effect.fn(function* (root: string, skill: string | null) {
   yield* fs.makeDirectory(`${root}/dist`, { recursive: true })
   yield* fs.writeFileString(`${root}/package.json`, "{}")
   if (skill !== null) {
-    yield* fs.makeDirectory(`${root}/skills/juggler`, { recursive: true })
-    yield* fs.writeFileString(`${root}/skills/juggler/SKILL.md`, skill)
+    yield* fs.makeDirectory(`${root}/plugin/skills/juggler`, { recursive: true })
+    yield* fs.writeFileString(`${root}/plugin/skills/juggler/SKILL.md`, skill)
   }
 })
 
@@ -56,7 +56,7 @@ describe("SkillInstaller", () => {
         const { fs, path, claudeHome, installer } = yield* setup(() => SkillInstaller.layer)
         const report = yield* installer.install(null)
         assert.strictEqual(report.file, path.join(claudeHome, "skills", "juggler", "SKILL.md"))
-        assert.strictEqual(report.source, path.resolve("skills/juggler/SKILL.md"))
+        assert.strictEqual(report.source, path.resolve("plugin/skills/juggler/SKILL.md"))
         assert.strictEqual(yield* fs.readFileString(report.file), yield* fs.readFileString(report.source))
       }),
     ),
@@ -71,7 +71,7 @@ describe("SkillInstaller", () => {
         yield* fs.writeFileString(`${home}/target/SKILL.md`, "skill v1\n")
 
         const report = yield* installer.install(`${home}/target`)
-        assert.strictEqual(report.source, `${home}/pkg/skills/juggler/SKILL.md`)
+        assert.strictEqual(report.source, `${home}/pkg/plugin/skills/juggler/SKILL.md`)
         assert.strictEqual(yield* fs.readFileString(`${home}/target/SKILL.md`), "skill v2\n")
       }),
     ),

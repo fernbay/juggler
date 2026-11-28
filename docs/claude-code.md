@@ -22,16 +22,15 @@ exit code is passed through.
 
 ## The plugin
 
-The repository is its own plugin marketplace. The plugin bundles the skill and the MCP server.
+The repository is its own plugin marketplace, serving the `plugin/` folder. The plugin holds the
+skill; add the MCP server separately (below) if you want its tools.
 
 ```sh
-claude plugin marketplace add Rollhome/juggler
+claude plugin marketplace add rollhome/juggler
 claude plugin install juggler@juggler
 ```
 
-The `juggler` CLI must be installed and on `PATH`; the plugin's MCP server runs `juggler mcp`. The
-plugin needs Claude Code v2.1.76 or later: its manifest names the one host juggler reaches under
-`network`, and earlier versions refuse a manifest key they do not know.
+The skill runs the `juggler` CLI, which must be installed and on `PATH`.
 
 Accounts created with `juggler account add` link `settings.json` and `plugins` from `~/.claude`
 (creating them there first when they do not exist yet), so a plugin installed once, before or after
@@ -43,12 +42,11 @@ An account that `juggler init` found in a directory you made yourself keeps its 
 the plugin there as well:
 
 ```sh
-CLAUDE_CONFIG_DIR=<dir> claude plugin marketplace add Rollhome/juggler
+CLAUDE_CONFIG_DIR=<dir> claude plugin marketplace add rollhome/juggler
 CLAUDE_CONFIG_DIR=<dir> claude plugin install juggler@juggler
 ```
 
-The marketplace pins the plugin to the tag of the latest release, so the skill and the MCP wiring
-match the CLI version npm installs, not unreleased changes on `main`.
+The marketplace pins the plugin to the tag of the latest release, so the skill matches the CLI version npm installs, not unreleased changes on `main`.
 
 Update and remove:
 
@@ -59,8 +57,6 @@ claude plugin uninstall juggler@juggler
 ```
 
 ## The MCP server
-
-Use this instead of the plugin, not as well, or the server is registered twice.
 
 ```sh
 claude mcp add --transport stdio --scope user juggler -- juggler mcp

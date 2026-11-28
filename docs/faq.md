@@ -109,7 +109,8 @@ Anthropic.
 
 ```sh
 juggler service uninstall
-claude plugin uninstall juggler@juggler     # or: claude mcp remove juggler
+claude plugin uninstall juggler@juggler     # if you use the plugin
+claude mcp remove juggler                   # if you added the MCP server
 rm -r ~/.claude/skills/juggler              # if you used juggler skill install
 npm uninstall -g @rollhome/juggler          # or the manager you installed it with
 rm -r ~/.config/juggler ~/.local/state/juggler

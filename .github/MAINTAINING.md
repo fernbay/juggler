@@ -2,10 +2,10 @@
 
 ## Release
 
-1. Set the same version in `package.json` and `.claude-plugin/plugin.json`, and set the plugin's
+1. Set the same version in `package.json` and `plugin/.claude-plugin/plugin.json`, and set the plugin's
    `source.ref` in `.claude-plugin/marketplace.json` to the tag `vX.Y.Z`. The marketplace serves
-   the plugin from that tag, so it matches the CLI that npm installs. Check the manifest with
-   `claude plugin validate .claude-plugin/marketplace.json`. For a prerelease, leave `source.ref`
+   the plugin from that tag, so it matches the CLI that npm installs. Check both manifests with
+   `claude plugin validate .claude-plugin/marketplace.json` and `claude plugin validate --strict plugin`. For a prerelease, leave `source.ref`
    on the latest stable tag.
 2. In `CHANGELOG.md`, rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD`, start a new empty
    `## [Unreleased]` above it, and update the reference links at the bottom.

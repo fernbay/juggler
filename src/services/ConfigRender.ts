@@ -6,7 +6,7 @@ import { limitFields, type Location } from "#services/ConfigFile.ts"
 import pkg from "#package.json" with { type: "json" }
 
 // The tag of the running version, so the keys described are the ones this CLI reads.
-export const CONFIGURATION_DOC = `https://github.com/Rollhome/juggler/blob/v${pkg.version}/docs/configuration.md`
+export const CONFIGURATION_DOC = `https://github.com/rollhome/juggler/blob/v${pkg.version}/docs/configuration.md`
 
 const line = (key: string, value: string | number | boolean): string => stringify({ [key]: value }).trimEnd()
 

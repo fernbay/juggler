@@ -96,7 +96,7 @@ describe("ConfigStore round trip", () => {
         const text = render(yield* loadText(example), at)
         assert.match(
           text,
-          /^# juggler configuration\. Every key is described in https:\/\/github\.com\/Rollhome\/juggler\/blob\/v\d+\.\d+\.\d+\S*\/docs\/configuration\.md$/m,
+          /^# juggler configuration\. Every key is described in https:\/\/github\.com\/rollhome\/juggler\/blob\/v\d+\.\d+\.\d+\S*\/docs\/configuration\.md$/m,
         )
         assert.include(text, 'dir = "~/.claude-personal"')
         assert.include(text, 'dir = "/srv/claude/spare"')

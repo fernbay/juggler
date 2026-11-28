@@ -12,22 +12,20 @@
     "rate-limits",
     "usage"
   ],
-  "homepage": "https://github.com/Rollhome/juggler#readme",
-  "bugs": "https://github.com/Rollhome/juggler/issues",
+  "homepage": "https://github.com/rollhome/juggler#readme",
+  "bugs": "https://github.com/rollhome/juggler/issues",
   "license": "MIT",
   "author": "Rollhome AS",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Rollhome/juggler.git"
+    "url": "git+https://github.com/rollhome/juggler.git"
   },
   "bin": {
     "juggler": "dist/juggler.js"
   },
   "files": [
     "dist/juggler.js",
-    "skills",
-    ".claude-plugin",
-    ".mcp.json",
+    "plugin/skills",
     "docs",
     "README.md",
     "SETUP.md",

@@ -2,7 +2,7 @@ import { Context, Effect, FileSystem, Layer, Path } from "effect"
 import { InstallError } from "#domain/Errors.ts"
 import { Paths } from "#services/Paths.ts"
 
-const SKILL_FILE = ["skills", "juggler", "SKILL.md"] as const
+const SKILL_FILE = ["plugin", "skills", "juggler", "SKILL.md"] as const
 
 const fail = (message: string) => new InstallError({ message })
 

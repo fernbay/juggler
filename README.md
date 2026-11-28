@@ -1,6 +1,6 @@
-# <img src=".claude-plugin/icon.png" width="36" height="36" align="top" alt=""> juggler
+# <img src="plugin/icon.png" width="36" height="36" align="top" alt=""> juggler
 
-[![CI](https://github.com/Rollhome/juggler/actions/workflows/ci.yml/badge.svg)](https://github.com/Rollhome/juggler/actions/workflows/ci.yml)
+[![CI](https://github.com/rollhome/juggler/actions/workflows/ci.yml/badge.svg)](https://github.com/rollhome/juggler/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/@rollhome/juggler)](https://www.npmjs.com/package/@rollhome/juggler)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -38,8 +38,8 @@ Without Node, use a standalone binary: `juggler-linux-x64`, `juggler-linux-arm64
 ```sh
 target=linux-x64
 mkdir -p ~/.local/bin
-curl -fsSLO "https://github.com/Rollhome/juggler/releases/latest/download/juggler-$target"
-curl -fsSLO "https://github.com/Rollhome/juggler/releases/latest/download/SHA256SUMS"
+curl -fsSLO "https://github.com/rollhome/juggler/releases/latest/download/juggler-$target"
+curl -fsSLO "https://github.com/rollhome/juggler/releases/latest/download/SHA256SUMS"
 grep " juggler-$target\$" SHA256SUMS | shasum -a 256 -c -
 install -m 0755 "juggler-$target" ~/.local/bin/juggler
 ```
@@ -66,7 +66,7 @@ juggler run --model opus -- claude -p "Summarise CHANGELOG.md"
 
 Or let Claude Code do it: open a session and say
 
-> Read https://raw.githubusercontent.com/Rollhome/juggler/main/SETUP.md and set up juggler for me.
+> Read https://raw.githubusercontent.com/rollhome/juggler/main/SETUP.md and set up juggler for me.
 
 [SETUP.md](SETUP.md) is written as instructions for Claude, with a verification step after each
 one. The only thing you do yourself is sign in to each account in your browser.
@@ -161,8 +161,8 @@ version manager such as nvm or fnm, so the service restarts on the right files.
 All of this is optional; `juggler run` works on its own. Details in
 [docs/claude-code.md](docs/claude-code.md).
 
-- **Plugin** (skill and MCP server in one step):
-  `claude plugin marketplace add Rollhome/juggler`, then `claude plugin install juggler@juggler`.
+- **Plugin**, the skill packaged for Claude Code:
+  `claude plugin marketplace add rollhome/juggler`, then `claude plugin install juggler@juggler`.
   It reaches every account that `juggler account add` created, since they share `~/.claude`'s
   settings and plugins. An account `juggler init` found in a directory of its own needs the same
   commands with `CLAUDE_CONFIG_DIR=<dir>` in front.

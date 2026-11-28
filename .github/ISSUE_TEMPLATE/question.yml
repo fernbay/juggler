@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Check the [README](https://github.com/Rollhome/juggler#readme), [docs/faq.md](https://github.com/Rollhome/juggler/blob/main/docs/faq.md) and `juggler doctor` first. Never paste a token or the contents of a `.credentials.json` file.
+        Check the [README](https://github.com/rollhome/juggler#readme), [docs/faq.md](https://github.com/rollhome/juggler/blob/main/docs/faq.md) and `juggler doctor` first. Never paste a token or the contents of a `.credentials.json` file.
   - type: textarea
     id: question
     attributes:
