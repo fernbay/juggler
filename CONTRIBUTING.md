@@ -48,8 +48,8 @@ scripts/smoke.sh node dist/juggler.js
 file. For the standalone binary, `vp run compile` (needs Bun) then `scripts/smoke.sh dist/bin/juggler`.
 `scripts/smoke.sh` runs a built juggler in a throwaway `HOME` against a local usage stub.
 
-The marketplace serves the plugin from `main`, so a skill change must work with the released CLI.
-Try it from your checkout with `claude --plugin-dir plugin`.
+Try a changed skill with `juggler skill install` from your checkout, which copies it into
+`~/.claude/skills/juggler`.
 
 Tests never touch a real `~/.claude`, real tokens or the real usage endpoint. Use a temporary
 `HOME`, fake `.credentials.json` files, and a stub HTTP layer or `JUGGLER_USAGE_URL` pointing at a

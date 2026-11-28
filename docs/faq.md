@@ -68,8 +68,8 @@ run `juggler tick` from your own scheduler instead of `juggler service install`.
 
 **How do I update?**
 Update the package the way you installed it (`npm install -g @rollhome/juggler@latest`,
-`pnpm add -g`, `bun add -g`, or download the binary again), then `claude plugin marketplace update
-juggler` and `claude plugin update juggler@juggler` if you use the plugin. Then run
+`pnpm add -g`, `bun add -g`, or download the binary again), then `juggler skill install` if you use
+the skill. Then run
 `juggler service install`: the daemon keeps running the old version until it restarts, and the
 service file holds the absolute paths of the Node and the juggler it was installed with. Run it
 again after switching Node versions with nvm, fnm or another version manager, too. Do not install
@@ -109,7 +109,6 @@ Anthropic.
 
 ```sh
 juggler service uninstall
-claude plugin uninstall juggler@juggler     # if you use the plugin
 claude mcp remove juggler                   # if you added the MCP server
 rm -r ~/.claude/skills/juggler              # if you used juggler skill install
 npm uninstall -g @rollhome/juggler          # or the manager you installed it with

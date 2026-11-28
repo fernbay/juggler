@@ -40,7 +40,7 @@ Note which package managers exist: `command -v pnpm npm bun`.
 
 If `command -v juggler` already prints a path, skip to the verification. Otherwise pick the first
 option that fits and tell the user which one you chose. Do not set juggler up through `npx` or
-`bunx`: the service and the plugin need a `juggler` that stays installed.
+`bunx`: the service, the MCP server and the skill need a `juggler` that stays installed.
 
 **A. From npm**, with whichever manager the user already uses:
 
@@ -193,56 +193,42 @@ the repository is a template for a unit they manage themselves.
 
 ## 7. Connect Claude Code
 
-Ask the user which they prefer, and do exactly one of A or B, not both: both would register the
-same MCP server twice.
-
 First find out which accounts share `~/.claude`'s files. `juggler account add` links them, but an
 account that `juggler init` found in an existing directory has its own. For each `dir` that
 `juggler account list --json` prints other than `default`, compare:
 
 ```sh
-realpath ~/.claude/settings.json ~/.claude/plugins ~/.claude/skills
-realpath <dir>/settings.json <dir>/plugins <dir>/skills
+realpath ~/.claude/skills
+realpath <dir>/skills
 ```
 
-An account whose paths resolve to the same files as `~/.claude`'s is **linked**; any other is
+An account whose path resolves to the same directory as `~/.claude`'s is **linked**; any other is
 **separate**, and each step below says what it needs. Do not replace a separate account's files
 with links unless the user asks for it.
 
-**A. The skill, through the plugin (recommended).** Active for `~/.claude` and every linked
-account.
+**A. The skill.** Tells Claude when to check usage and how to start sessions through juggler.
 
 ```sh
-claude plugin marketplace add rollhome/juggler
-claude plugin install juggler@juggler
+juggler skill install
 ```
 
-For each separate account, install it there too:
+It goes into `~/.claude/skills/juggler`, which linked accounts share. For each separate account,
+also run `juggler skill install --dir <dir>/skills/juggler`. Verify:
 
 ```sh
-CLAUDE_CONFIG_DIR=<dir> claude plugin marketplace add rollhome/juggler
-CLAUDE_CONFIG_DIR=<dir> claude plugin install juggler@juggler
+test -f ~/.claude/skills/juggler/SKILL.md && echo skill installed
 ```
 
-Verify, for `~/.claude` and with `CLAUDE_CONFIG_DIR=<dir>` in front for each separate account:
-
-```sh
-claude plugin list
-```
-
-`juggler@juggler` must be listed and enabled. Without the plugin, `juggler skill install` writes the
-same skill into `~/.claude/skills/juggler`, which linked accounts share; for each separate account,
-also run `juggler skill install --dir <dir>/skills/juggler`.
-
-**B. The MCP server (optional).** Read-only tools for status, picks and events.
+**B. The MCP server (optional).** Read-only tools for status, picks and events. Ask the user
+whether they want it.
 
 ```sh
 claude mcp add --transport stdio --scope user juggler -- juggler mcp
 ```
 
-A user-scope MCP server is stored per config directory, so repeat the line for every separate
-account with `CLAUDE_CONFIG_DIR=<dir>` in front. Verify with `claude mcp get juggler`, which must
-show the server connected.
+A user-scope MCP server is stored per config directory, so repeat the line for every account in a
+directory of its own, with `CLAUDE_CONFIG_DIR=<dir>` in front. Verify with `claude mcp get juggler`,
+which must show the server connected.
 
 The new tools and the skill load in the next Claude Code session, not in this one.
 

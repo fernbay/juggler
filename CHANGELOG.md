@@ -23,7 +23,7 @@ the config file or the `--json` envelope; such changes are listed under **Change
 - `juggler run` to start Claude Code, or any command, as the chosen account.
 - `init`, `account add|list|remove`, `status`, `pick`, `limited`, `classify`, `daemon`, `tick`,
   `events`, `doctor`, `statusline`, `mcp`, `service` and `skill` commands, with `--json` output.
-- A read-only MCP server, a Claude Code skill and plugin, and a status line command.
+- A read-only MCP server, a Claude Code skill, and a status line command.
 - On macOS, each account's login is read from the Keychain item Claude Code keeps for its config
   directory when the directory has no `.credentials.json`.
 - Standalone binaries for Linux and macOS on x64 and arm64.

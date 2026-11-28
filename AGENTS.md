@@ -13,7 +13,7 @@ Bare directory names such as `routing/` are under `src/`.
 - **The config file**: a new key needs the schema, the renderer, `docs/configuration.md` and a round-trip test.
 - **Daemon, keepalive and markers** (`services/`): time-based behaviour is tested with `TestClock`, never with real sleeps.
 - **CLI commands and output** (`cli/`): stdout is data, stderr is progress and notices; `--json` output is a versioned envelope that must not break.
-- **Claude Code integration**: `mcp/`, `statusline/`, `plugin/` (the Claude Code plugin: manifest, icon and skill), `.claude-plugin/marketplace.json`.
+- **Claude Code integration**: `mcp/`, `statusline/`, `skills/juggler/SKILL.md`.
 - **Effect API questions**: `node_modules/effect/AGENTS.md` and `node_modules/effect/ai-docs/src/`. The installed version is authoritative.
 
 ## Repository Constraints

@@ -1,4 +1,4 @@
-# <img src="plugin/icon.png" width="36" height="36" align="top" alt=""> juggler
+# <img src=".github/logo.png" width="36" height="36" align="top" alt=""> juggler
 
 [![CI](https://github.com/rollhome/juggler/actions/workflows/ci.yml/badge.svg)](https://github.com/rollhome/juggler/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/@rollhome/juggler)](https://www.npmjs.com/package/@rollhome/juggler)
@@ -17,7 +17,7 @@ room left before its weekly reset, then starts Claude Code signed in as that acc
 - Ceilings you set: stop using an account at 90% of its week, keep Opus under 85%, avoid accounts
   deep into their 5-hour window.
 - Pins, a fallback model, and markers for accounts that just told you they are limited.
-- A CLI, a background daemon, an MCP server, a Claude Code skill and plugin, and a status line.
+- A CLI, a background daemon, an MCP server, a Claude Code skill, and a status line.
 
 juggler is unofficial and not affiliated with Anthropic. See [Privacy and safety](#privacy-and-safety).
 
@@ -48,7 +48,7 @@ install -m 0755 "juggler-$target" ~/.local/bin/juggler
 to check the build provenance with `gh attestation verify`.
 
 To try it before installing, `npx @rollhome/juggler doctor` (or `bunx`) runs it once.
-`juggler service install` and the Claude Code plugin need a permanent install, because they keep
+`juggler service install`, the MCP server and the skill need a permanent install, because they keep
 calling the `juggler` they were set up with.
 
 ## Quickstart
@@ -146,8 +146,6 @@ command, or a `model` in `settings.json`, is not seen by routing
 
 ```sh
 npm install -g @rollhome/juggler@latest   # or: pnpm add -g, bun add -g; or download the binary again
-claude plugin marketplace update juggler  # if you use the plugin
-claude plugin update juggler@juggler
 juggler service install                   # restarts the daemon on the new version
 ```
 
@@ -161,11 +159,6 @@ version manager such as nvm or fnm, so the service restarts on the right files.
 All of this is optional; `juggler run` works on its own. Details in
 [docs/claude-code.md](docs/claude-code.md).
 
-- **Plugin**, the skill packaged for Claude Code:
-  `claude plugin marketplace add rollhome/juggler`, then `claude plugin install juggler@juggler`.
-  It reaches every account that `juggler account add` created, since they share `~/.claude`'s
-  settings and plugins. An account `juggler init` found in a directory of its own needs the same
-  commands with `CLAUDE_CONFIG_DIR=<dir>` in front.
 - **MCP server**, read-only tools `juggler_status`, `juggler_pick` and `juggler_events`:
   `claude mcp add --transport stdio --scope user juggler -- juggler mcp`.
 - **Skill**, so Claude knows when to check usage and how to start sessions through juggler:

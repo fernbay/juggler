@@ -20,42 +20,6 @@ login. While a provider switch such as `CLAUDE_CODE_USE_BEDROCK` is on, `juggler
 start, because that session would not use a subscription at all. Standard input and output are inherited and the
 exit code is passed through.
 
-## The plugin
-
-The repository is its own plugin marketplace, serving the `plugin/` folder. The plugin holds the
-skill; add the MCP server separately (below) if you want its tools.
-
-```sh
-claude plugin marketplace add rollhome/juggler
-claude plugin install juggler@juggler
-```
-
-The skill runs the `juggler` CLI, which must be installed and on `PATH`.
-
-Accounts created with `juggler account add` link `settings.json` and `plugins` from `~/.claude`
-(creating them there first when they do not exist yet), so a plugin installed once, before or after
-the account was added, is enabled for every account.
-
-An account that `juggler init` found in a directory you made yourself keeps its own
-`settings.json`, `plugins` and `skills`, so nothing installed in `~/.claude` reaches it. Check with
-`realpath <dir>/settings.json <dir>/plugins`; when they do not resolve into `~/.claude`, install
-the plugin there as well:
-
-```sh
-CLAUDE_CONFIG_DIR=<dir> claude plugin marketplace add rollhome/juggler
-CLAUDE_CONFIG_DIR=<dir> claude plugin install juggler@juggler
-```
-
-The marketplace serves the plugin from `main`.
-
-Update and remove:
-
-```sh
-claude plugin marketplace update juggler
-claude plugin update juggler@juggler
-claude plugin uninstall juggler@juggler
-```
-
 ## The MCP server
 
 ```sh
@@ -83,14 +47,14 @@ or starts a process.
 ## The skill
 
 The skill tells Claude when to check usage, how to start sessions through `juggler run`, what to
-do after a usage limit, and how to troubleshoot. The plugin includes it; without the plugin:
+do after a usage limit, and how to troubleshoot.
 
 ```sh
 juggler skill install              # writes ~/.claude/skills/juggler/SKILL.md
 juggler skill install --dir <dir>  # writes <dir>/SKILL.md
 ```
 
-The standalone binaries do not carry the skill file; with one of those, use the plugin or download
+The standalone binaries do not carry the skill file; with one of those, download
 `SKILL.md` from the GitHub release into `~/.claude/skills/juggler/`.
 
 Accounts created with `juggler account add` share `~/.claude/skills`, so one install covers them.
@@ -125,6 +89,5 @@ Check it from a shell with `echo '{}' | juggler statusline`.
 
 `juggler doctor` checks the CLI, every login, the endpoint, the daemon and Claude Code. When the
 MCP tools do not appear, run the server by hand: `juggler mcp --log-level debug` logs to stderr and
-answers MCP requests on stdin, so a startup error shows up there. `claude mcp get juggler` (or
-`claude plugin list`) shows whether Claude Code started it. Both look at the config directory of
-the current shell; put `CLAUDE_CONFIG_DIR=<dir>` in front to check another account.
+answers MCP requests on stdin, so a startup error shows up there. `claude mcp get juggler` shows
+whether Claude Code started it. It looks at the config directory of the current shell; put `CLAUDE_CONFIG_DIR=<dir>` in front to check another account.
