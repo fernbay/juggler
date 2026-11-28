@@ -2,7 +2,17 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect, Exit, Fiber, FileSystem, Path } from "effect"
 import { TestClock } from "effect/testing"
 import { DAY, HOUR } from "#domain/Format.ts"
-import { account, eventually, makeConfig, messages, run, setup, token, usage } from "#test/support/Daemon.ts"
+import {
+  account,
+  advanceUntil,
+  eventually,
+  makeConfig,
+  messages,
+  run,
+  setup,
+  token,
+  usage,
+} from "#test/support/Daemon.ts"
 import { withEnv } from "#test/support/Env.ts"
 
 describe("Daemon alerts", () => {
@@ -81,16 +91,18 @@ describe("Daemon.run", () => {
         yield* eventually(Effect.sync(() => world.probes.length === 1))
 
         world.config = null
-        yield* TestClock.adjust("60 seconds")
-        yield* eventually(
+        yield* advanceUntil(
+          "60 seconds",
           Effect.map(store.events(10), (events) =>
             messages(events).includes("tick failed: broken on purpose"),
           ),
         )
 
         world.config = makeConfig([account("work")], null)
-        yield* TestClock.adjust("60 seconds")
-        yield* eventually(Effect.sync(() => world.probes.length === 2))
+        yield* advanceUntil(
+          "60 seconds",
+          Effect.sync(() => world.probes.length >= 2),
+        )
         yield* Fiber.interrupt(fiber)
         assert.include(messages(yield* store.events(10)), "daemon started")
       }),

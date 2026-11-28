@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http"
 import { NodeServices } from "@effect/platform-node"
-import { layer } from "@effect/vitest"
+import { layer, vi } from "@effect/vitest"
 import { Clock, Context, DateTime, Effect, FileSystem, Layer, Path, Schema, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { DAY, HOUR } from "#domain/Format.ts"
@@ -174,6 +174,10 @@ export class Sandbox extends Context.Service<
 
 export const juggler = (args: ReadonlyArray<string>, options?: RunOptions) =>
   Sandbox.use((sandbox) => sandbox.run(args, options))
+
+// Every test here starts juggler as real Node processes from source, which takes seconds each on a
+// busy machine; the unit tests keep the 20 s default.
+vi.setConfig({ testTimeout: 60_000 })
 
 // One sandbox per test file: each test continues the setup the previous one left behind.
 export const sandboxed = layer(Sandbox.layer, { excludeTestServices: true, timeout: "30 seconds" })

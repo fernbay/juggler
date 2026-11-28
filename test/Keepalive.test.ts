@@ -160,7 +160,10 @@ describe("Keepalive", () => {
 
         const session = yield* sessionOf("work")
         assert.strictEqual(session.args, "-p --model haiku Reply OK.")
-        assert.strictEqual(session.cwd, path.join(stateDir, "keepalive"))
+        assert.strictEqual(
+          yield* fs.realPath(session.cwd),
+          yield* fs.realPath(path.join(stateDir, "keepalive")),
+        )
         assert.strictEqual((yield* fs.stat(session.cwd)).mode & 0o777, 0o700)
         assert.deepStrictEqual(session.entries, [])
         assert.strictEqual(session.configDir, work.dir)

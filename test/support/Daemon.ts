@@ -1,5 +1,5 @@
 import { NodeServices } from "@effect/platform-node"
-import { Clock, Context, Effect, FileSystem, Layer, Path, Redacted, type Scope } from "effect"
+import { Clock, Context, type Duration, Effect, FileSystem, Layer, Path, Redacted, type Scope } from "effect"
 import { TestClock } from "effect/testing"
 import { Account, Ceilings, JugglerConfig, Marker, type Reading, Usage, UsageWindow } from "#domain/Domain.ts"
 import { ConfigError, CredentialsError } from "#domain/Errors.ts"
@@ -180,4 +180,18 @@ export const eventually = Effect.fnUntraced(function* <E, R>(condition: Effect.E
     yield* TestClock.withLive(Effect.sleep("20 millis"))
   }
   return yield* Effect.die(new Error("condition not met within 5 s"))
+})
+
+// The daemon registers its next sleep only after the real file writes of the current tick, so one
+// adjust can run before there is a sleep to wake. Advancing in steps until the condition holds cannot.
+export const advanceUntil = Effect.fnUntraced(function* <E, R>(
+  step: Duration.Input,
+  condition: Effect.Effect<boolean, E, R>,
+) {
+  for (let attempt = 0; attempt < 250; attempt++) {
+    if (yield* condition) return
+    yield* TestClock.adjust(step)
+    yield* TestClock.withLive(Effect.sleep("20 millis"))
+  }
+  return yield* Effect.die(new Error("condition not met after 250 steps"))
 })
