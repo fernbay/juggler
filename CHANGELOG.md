@@ -7,6 +7,8 @@ the config file or the `--json` envelope; such changes are listed under **Change
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-28
+
 ### Added
 
 - Routing across Claude subscriptions by weekly rate, with session, weekly and per-model ceilings,
@@ -26,4 +28,5 @@ the config file or the `--json` envelope; such changes are listed under **Change
   directory when the directory has no `.credentials.json`.
 - Standalone binaries for Linux and macOS on x64 and arm64.
 
-[Unreleased]: https://github.com/Rollhome/juggler/commits/main
+[Unreleased]: https://github.com/Rollhome/juggler/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Rollhome/juggler/releases/tag/v0.1.0
