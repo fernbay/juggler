@@ -1,0 +1,49 @@
+{
+  "version": "0.2.0",
+  "inputs": [
+    {
+      "id": "command",
+      "type": "promptString",
+      "description": "juggler command and arguments",
+      "default": "status"
+    }
+  ],
+  "configurations": [
+    {
+      "name": "juggler <command>",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "node",
+      "program": "${workspaceFolder}/src/bin.ts",
+      "args": "${input:command}",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "juggler <command> (scratch home)",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "node",
+      "program": "${workspaceFolder}/src/bin.ts",
+      "args": "${input:command}",
+      "env": {
+        "HOME": "${workspaceFolder}/node_modules/.cache/juggler-dev/home",
+        "JUGGLER_CONFIG": "${workspaceFolder}/node_modules/.cache/juggler-dev/config.toml",
+        "JUGGLER_STATE_DIR": "${workspaceFolder}/node_modules/.cache/juggler-dev/state"
+      },
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "juggler <command> (vpx)",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "vpx",
+      "runtimeArgs": ["src/bin.ts"],
+      "args": "${input:command}",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    }
+  ]
+}

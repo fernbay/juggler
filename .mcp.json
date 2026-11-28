@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "juggler": {
+      "command": "juggler",
+      "args": ["mcp"]
+    }
+  }
+}

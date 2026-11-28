@@ -1,0 +1,31 @@
+# A systemd user unit for the juggler daemon, for when you manage the unit yourself.
+# `juggler service install` writes an equivalent unit for you; use one or the other.
+#
+#   cp contrib/systemd/juggler.service ~/.config/systemd/user/
+#   edit ExecStart (and Environment, below) for your system
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now juggler.service
+#   journalctl --user -u juggler.service -f
+#
+# After updating juggler, restart it: systemctl --user restart juggler.service
+#
+# To keep it running while you are logged out: loginctl enable-linger "$USER"
+
+[Unit]
+Description=juggler daemon: reads Claude subscription usage for routing
+Documentation=https://github.com/Rollhome/juggler
+
+[Service]
+Type=exec
+# The absolute path of the juggler executable: the output of `command -v juggler`.
+ExecStart=%h/.local/bin/juggler daemon
+# Keepalive sessions run `claude`, so it must be on this PATH (or set [keepalive] claude to its path).
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Restart=on-failure
+RestartSec=30
+SuccessExitStatus=130
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,71 @@
+name: Bug report
+description: Something juggler does is wrong or broken.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Never paste a token or the contents of a `.credentials.json` file. juggler's own output, including `juggler doctor`, does not contain tokens, but check anything else you paste.
+        Security problems go through a private report instead: see SECURITY.md.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, and what juggler did.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. juggler init
+        2. juggler pick --model opus
+        3. ...
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `juggler doctor`
+      description: Its first line names the juggler version and the runtime.
+      render: text
+  - type: textarea
+    id: config
+    attributes:
+      label: Relevant part of your config
+      description: Account directories can stay as they are or be shortened; names are your own labels.
+      render: toml
+  - type: input
+    id: version
+    attributes:
+      label: juggler version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installed with
+      options:
+        - npm, pnpm or bun
+        - standalone binary
+        - from source
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Operating system and architecture
+      placeholder: "Ubuntu x64, macOS arm64, ..."
+    validations:
+      required: true
+  - type: input
+    id: claude
+    attributes:
+      label: Claude Code version
+      description: Output of `claude --version`.

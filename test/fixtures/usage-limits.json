@@ -1,0 +1,30 @@
+{
+  "limits": [
+    {
+      "kind": "session",
+      "percent": 41,
+      "resets_at": "2026-03-02T15:00:00.482913+00:00",
+      "scope": null
+    },
+    {
+      "kind": "weekly_all",
+      "percent": 63.5,
+      "resets_at": "2026-03-06T09:00:00.482931+00:00",
+      "scope": null
+    },
+    {
+      "kind": "weekly_scoped",
+      "percent": 88,
+      "resets_at": "2026-03-06T09:00:00.482942+00:00",
+      "scope": { "model": { "id": "claude-opus", "display_name": "Opus" } }
+    },
+    {
+      "kind": "monthly_extra_usage",
+      "percent": 0,
+      "resets_at": null,
+      "scope": null
+    }
+  ],
+  "five_hour": { "utilization": 12, "resets_at": "2026-03-02T15:00:00.482913+00:00" },
+  "extra_usage": { "is_enabled": false, "monthly_limit": null, "used_credits": null }
+}

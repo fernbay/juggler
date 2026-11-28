@@ -1,0 +1,20 @@
+name: Question
+description: How to do something with juggler, or why it behaves the way it does.
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [README](https://github.com/Rollhome/juggler#readme), [docs/faq.md](https://github.com/Rollhome/juggler/blob/main/docs/faq.md) and `juggler doctor` first. Never paste a token or the contents of a `.credentials.json` file.
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: What you want to do or understand, and what you tried.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `juggler doctor`, if it is about your setup
+      render: text

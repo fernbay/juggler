@@ -1,0 +1,67 @@
+{
+  "name": "@rollhome/juggler",
+  "version": "0.1.0",
+  "description": "Route Claude Code sessions across several Claude subscriptions by live usage, with limits you choose.",
+  "keywords": [
+    "anthropic",
+    "claude",
+    "claude-code",
+    "cli",
+    "effect",
+    "mcp",
+    "rate-limits",
+    "usage"
+  ],
+  "homepage": "https://github.com/Rollhome/juggler#readme",
+  "bugs": "https://github.com/Rollhome/juggler/issues",
+  "license": "MIT",
+  "author": "Rollhome AS",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Rollhome/juggler.git"
+  },
+  "bin": {
+    "juggler": "dist/juggler.js"
+  },
+  "files": [
+    "dist/juggler.js",
+    "skills",
+    ".claude-plugin",
+    ".mcp.json",
+    "docs",
+    "README.md",
+    "SETUP.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "type": "module",
+  "imports": {
+    "#package.json": "./package.json",
+    "#test/*": "./test/*",
+    "#*": "./src/*"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "dev": "vpx src/bin.ts",
+    "build": "vp pack",
+    "compile": "bun build src/bin.ts --compile --minify --outfile=dist/bin/juggler",
+    "typecheck": "tsc",
+    "ci": "vp check && tsc && vp test run && vp pack",
+    "prepare": "vp config --no-agent"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "4.1.7",
+    "@effect/vitest": "4.1.7",
+    "@types/node": "22.20.7",
+    "effect": "4.1.7",
+    "smol-toml": "1.9.1",
+    "typescript": "7.0.2",
+    "vite-plus": "1.8.0"
+  },
+  "engines": {
+    "node": ">=22.19"
+  },
+  "packageManager": "pnpm@12.23.0"
+}
