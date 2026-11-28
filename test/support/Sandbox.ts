@@ -36,7 +36,9 @@ export const utcHour = (millis: number) => DateTime.toParts(DateTime.makeUnsafe(
 const usageBody = (now: number) =>
   JSON.stringify({
     limits: [
-      { kind: "session", percent: 41, resets_at: iso(now + 3 * HOUR), scope: null },
+      // Hours away from the 3 h boundary where status switches to minutes, so seconds of test run
+      // time never change how a reset is shown.
+      { kind: "session", percent: 41, resets_at: iso(now + 4 * HOUR), scope: null },
       { kind: "weekly_all", percent: 63.5, resets_at: iso(now + 2 * DAY), scope: null },
       {
         kind: "weekly_scoped",

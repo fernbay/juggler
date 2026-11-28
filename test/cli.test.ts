@@ -102,7 +102,7 @@ sandboxed("juggler cli", (it) => {
 
         const human = yield* juggler(["status"])
         assert.match(human.stdout, /^account\s+share\s+5h\s+week\s+opus\s+token\s+sign-in/)
-        assert.match(human.stdout, /\nwork\s+50%\s+41% 3h\s+64% 2d\s+88% 2d\s+5h\s+20d\s+open/)
+        assert.match(human.stdout, /\nwork\s+50%\s+41% 4h\s+64% 2d\s+88% 2d\s+5h\s+20d\s+open/)
       }),
     )
 
