@@ -175,9 +175,9 @@ jobs:
             exit 1
           fi
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then
-            npm publish package/*.tgz --tag next
+            npm publish ./package/*.tgz --tag next
           else
-            npm publish package/*.tgz
+            npm publish ./package/*.tgz
           fi
       - name: Publish the GitHub release
         env:
