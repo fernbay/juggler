@@ -46,7 +46,7 @@ CLAUDE_CONFIG_DIR=<dir> claude plugin marketplace add rollhome/juggler
 CLAUDE_CONFIG_DIR=<dir> claude plugin install juggler@juggler
 ```
 
-The marketplace pins the plugin to the tag of the latest release, so the skill matches the CLI version npm installs, not unreleased changes on `main`.
+The marketplace serves the plugin from `main`.
 
 Update and remove:
 

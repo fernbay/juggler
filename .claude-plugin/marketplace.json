@@ -1,16 +1,13 @@
 {
   "name": "juggler",
-  "owner": { "name": "Rollhome AS" },
+  "owner": {
+    "name": "Rollhome AS"
+  },
   "description": "juggler: route Claude Code sessions across several Claude subscriptions by live usage.",
   "plugins": [
     {
       "name": "juggler",
-      "source": {
-        "source": "git-subdir",
-        "url": "https://github.com/rollhome/juggler.git",
-        "path": "plugin",
-        "ref": "v0.1.0"
-      }
+      "source": "./plugin"
     }
   ]
 }
