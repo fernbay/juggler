@@ -45,9 +45,9 @@ option that fits and tell the user which one you chose. Do not set juggler up th
 **A. From npm**, with whichever manager the user already uses:
 
 ```sh
-pnpm add -g @rollhome/juggler     # or
-npm install -g @rollhome/juggler  # or
-bun add -g @rollhome/juggler
+pnpm add -g @fernbay/juggler     # or
+npm install -g @fernbay/juggler  # or
+bun add -g @fernbay/juggler
 ```
 
 If a global install fails with a permissions error, do not retry with `sudo`. Tell the user that

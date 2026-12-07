@@ -67,7 +67,7 @@ For good decisions, yes. Without it readings go stale and every account counts a
 run `juggler tick` from your own scheduler instead of `juggler service install`.
 
 **How do I update?**
-Update the package the way you installed it (`npm install -g @rollhome/juggler@latest`,
+Update the package the way you installed it (`npm install -g @fernbay/juggler@latest`,
 `pnpm add -g`, `bun add -g`, or download the binary again), then `juggler skill install` if you use
 the skill. Then run
 `juggler service install`: the daemon keeps running the old version until it restarts, and the
@@ -111,7 +111,7 @@ Anthropic.
 juggler service uninstall
 claude mcp remove juggler                   # if you added the MCP server
 rm -r ~/.claude/skills/juggler              # if you used juggler skill install
-npm uninstall -g @rollhome/juggler          # or the manager you installed it with
+npm uninstall -g @fernbay/juggler          # or the manager you installed it with
 rm -r ~/.config/juggler ~/.local/state/juggler
 ```
 

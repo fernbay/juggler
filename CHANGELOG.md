@@ -7,6 +7,13 @@ the config file or the `--json` envelope; such changes are listed under **Change
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-07
+
+### Changed
+
+- The npm package is now `@fernbay/juggler`. `@rollhome/juggler` is deprecated; install the new
+  name to keep receiving updates.
+
 ## [0.1.0] - 2026-11-28
 
 ### Added
@@ -28,5 +35,6 @@ the config file or the `--json` envelope; such changes are listed under **Change
   directory when the directory has no `.credentials.json`.
 - Standalone binaries for Linux and macOS on x64 and arm64.
 
-[Unreleased]: https://github.com/rollhome/juggler/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/rollhome/juggler/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/rollhome/juggler/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/rollhome/juggler/releases/tag/v0.1.0

@@ -1,6 +1,6 @@
 {
-  "name": "@rollhome/juggler",
-  "version": "0.1.0",
+  "name": "@fernbay/juggler",
+  "version": "0.1.1",
   "description": "Route Claude Code sessions across several Claude subscriptions by live usage, with limits you choose.",
   "keywords": [
     "anthropic",

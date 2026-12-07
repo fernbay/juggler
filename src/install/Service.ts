@@ -183,7 +183,7 @@ export class ServiceInstaller extends Context.Service<ServiceInstaller, Manager>
             : Effect.fail(
                 fail(
                   `${temporary} is in a package runner's cache, which is pruned; install juggler ` +
-                    "globally (npm i -g @rollhome/juggler) and run juggler service install from there",
+                    "globally (npm i -g @fernbay/juggler) and run juggler service install from there",
                 ),
               )
         })

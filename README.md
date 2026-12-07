@@ -1,7 +1,7 @@
 # <img src=".github/logo.png" width="36" height="36" align="top" alt=""> juggler
 
 [![CI](https://github.com/rollhome/juggler/actions/workflows/ci.yml/badge.svg)](https://github.com/rollhome/juggler/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/@rollhome/juggler)](https://www.npmjs.com/package/@rollhome/juggler)
+[![npm](https://img.shields.io/npm/v/@fernbay/juggler)](https://www.npmjs.com/package/@fernbay/juggler)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 Route Claude Code sessions across several Claude subscriptions by live usage, with limits you
@@ -27,9 +27,9 @@ You need Claude Code and Linux or macOS. With Node 22.19 or newer, install from 
 package manager you use:
 
 ```sh
-npm install -g @rollhome/juggler
-pnpm add -g @rollhome/juggler
-bun add -g @rollhome/juggler
+npm install -g @fernbay/juggler
+pnpm add -g @fernbay/juggler
+bun add -g @fernbay/juggler
 ```
 
 Without Node, use a standalone binary: `juggler-linux-x64`, `juggler-linux-arm64`,
@@ -47,7 +47,7 @@ install -m 0755 "juggler-$target" ~/.local/bin/juggler
 [SETUP.md, section 2B](SETUP.md#2-install-juggler) maps `uname` to the target name and shows how
 to check the build provenance with `gh attestation verify`.
 
-To try it before installing, `npx @rollhome/juggler doctor` (or `bunx`) runs it once.
+To try it before installing, `npx @fernbay/juggler doctor` (or `bunx`) runs it once.
 `juggler service install`, the MCP server and the skill need a permanent install, because they keep
 calling the `juggler` they were set up with.
 
@@ -145,7 +145,7 @@ command, or a `model` in `settings.json`, is not seen by routing
 ## Updating
 
 ```sh
-npm install -g @rollhome/juggler@latest   # or: pnpm add -g, bun add -g; or download the binary again
+npm install -g @fernbay/juggler@latest   # or: pnpm add -g, bun add -g; or download the binary again
 juggler service install                   # restarts the daemon on the new version
 ```
 

@@ -171,7 +171,7 @@ describe("ServiceInstaller on systemd", () => {
       Effect.gen(function* () {
         const { fs, installer, calls, unit } = yield* setup({
           ...linux,
-          script: "/home/u/.npm/_npx/0123abcd/node_modules/@rollhome/juggler/dist/juggler.js",
+          script: "/home/u/.npm/_npx/0123abcd/node_modules/@fernbay/juggler/dist/juggler.js",
         })
         assert.match(failureMessage(yield* Effect.exit(installer.install)), /package runner's cache/)
         assert.deepStrictEqual(calls, [])
