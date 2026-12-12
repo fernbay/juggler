@@ -50,8 +50,8 @@
     "prepare": "vp config --no-agent"
   },
   "devDependencies": {
-    "@effect/platform-node": "4.1.7",
-    "@effect/vitest": "4.1.7",
+    "@effect/platform-node": "4.2.0",
+    "@effect/vitest": "4.2.0",
     "@types/node": "22.20.7",
     "effect": "4.1.7",
     "smol-toml": "1.9.1",
