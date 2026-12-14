@@ -7,6 +7,8 @@ the config file or the `--json` envelope; such changes are listed under **Change
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-14
+
 ### Added
 
 - Codex and Antigravity accounts. An account's `provider` is `claude` (the default), `codex` or
@@ -29,7 +31,7 @@ the config file or the `--json` envelope; such changes are listed under **Change
   family) to `status` accounts.
 - `status` shares add up to 100% within each provider, and the table gains a provider column when
   the config has more than one provider.
-- `pick` prints the provider after the account.
+- `pick` prints the provider after the account when the config has more than one provider.
 - An account whose provider's command cannot start is closed with `could not start <command>`.
 - `keepalive.claude` defaults to `commands.claude`.
 - The status line shows Claude accounts only.
@@ -66,6 +68,7 @@ the config file or the `--json` envelope; such changes are listed under **Change
   directory when the directory has no `.credentials.json`.
 - Standalone binaries for Linux and macOS on x64 and arm64.
 
-[Unreleased]: https://github.com/rollhome/juggler/compare/v0.1.1...HEAD
-[0.1.1]: https://github.com/rollhome/juggler/compare/v0.1.0...v0.1.1
+[Unreleased]: https://github.com/rollhome/juggler/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/rollhome/juggler/compare/ad4c390...v0.2.0
+[0.1.1]: https://github.com/rollhome/juggler/compare/v0.1.0...ad4c390
 [0.1.0]: https://github.com/rollhome/juggler/releases/tag/v0.1.0
