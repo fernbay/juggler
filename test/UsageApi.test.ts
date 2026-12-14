@@ -1,13 +1,22 @@
 import { readFileSync } from "node:fs"
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http"
-import { NodeHttpClient } from "@effect/platform-node"
+import { NodeHttpClient, NodeServices } from "@effect/platform-node"
 import { assert, describe, it } from "@effect/vitest"
 import { ConfigProvider, DateTime, Effect, Exit, Fiber, Layer, Redacted } from "effect"
 import { HttpClient, HttpClientError, type HttpClientRequest, HttpClientResponse } from "effect/http"
 import { TestClock } from "effect/testing"
-import { Account, Ceilings, ProbeFailed, type Reading, Usage, UsageWindow } from "#domain/Domain.ts"
+import {
+  Account,
+  Ceilings,
+  defaultCommands,
+  ProbeFailed,
+  type Reading,
+  Usage,
+  UsageWindow,
+} from "#domain/Domain.ts"
 import { CredentialsError } from "#domain/Errors.ts"
 import { Credentials, type OAuthToken } from "#services/Credentials.ts"
+import { Paths } from "#services/Paths.ts"
 import { acceptUsageUrl, DEFAULT_USAGE_URL, UsageApi, USER_AGENT } from "#services/UsageApi.ts"
 import { assertNoToken, TOKEN } from "#test/support/Checks.ts"
 
@@ -55,16 +64,23 @@ const harness = (
     Layer.provide([
       Layer.succeed(HttpClient.HttpClient, client),
       options.credentials ?? credentialsLayer(),
+      paths,
       ConfigProvider.layer(ConfigProvider.fromEnvRecord(options.env ?? {})),
+      NodeServices.layer,
     ]),
   )
   return { requests, layer }
 }
 
+const paths = Layer.succeed(
+  Paths,
+  Paths.of({ home: "/home/someone", configFile: "", stateDir: "", claudeHome: "/home/someone/.claude" }),
+)
+
 const probeWith = (respond: Respond, options?: Parameters<typeof harness>[1]) => {
   const { requests, layer } = harness(respond, options)
   return Effect.service(UsageApi).pipe(
-    Effect.flatMap((api) => api.probe(work)),
+    Effect.flatMap((api) => api.probe(work, defaultCommands)),
     Effect.provide(layer),
     Effect.map((reading) => ({ reading, requests })),
   )
@@ -273,13 +289,15 @@ describe("UsageApi", () => {
       })
       const usageUrl = yield* listen(() => ({ status: 302, location: `${elsewhere}/usage` }))
       const reading = yield* Effect.service(UsageApi).pipe(
-        Effect.flatMap((api) => api.probe(work)),
+        Effect.flatMap((api) => api.probe(work, defaultCommands)),
         Effect.provide(
           UsageApi.layer.pipe(
             Layer.provide([
               NodeHttpClient.layerNodeHttp,
               credentialsLayer(),
+              paths,
               ConfigProvider.layer(ConfigProvider.fromEnvRecord({ JUGGLER_USAGE_URL: `${usageUrl}/usage` })),
+              NodeServices.layer,
             ]),
           ),
         ),

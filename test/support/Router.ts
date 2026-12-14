@@ -88,7 +88,7 @@ export const only = (
   })
 
 export const verdictOf = (routeInput: RouteInput, family: string | null) => {
-  const [verdict] = verdicts(routeInput, family)
+  const [verdict] = verdicts(routeInput, family, "claude")
   if (verdict === undefined) throw new Error("no verdict")
   return verdict
 }

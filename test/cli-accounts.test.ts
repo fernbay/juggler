@@ -76,4 +76,32 @@ sandboxed("juggler cli accounts", (it) => {
       assert.strictEqual((yield* fs.stat(`${home}/project`)).mode & 0o777, 0o755)
     }),
   )
+
+  it.effect("account add --provider codex makes a CODEX_HOME and init finds Codex and agy logins", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const { home } = yield* Sandbox
+      const added = yield* juggler(["account", "add", "gpt", "--provider", "codex"])
+      assert.strictEqual(added.code, 0, added.stderr)
+      assert.strictEqual(
+        added.stdout,
+        `added gpt  ~/.codex-gpt\nTo sign in: run CODEX_HOME=${home}/.codex-gpt codex login\n`,
+      )
+      assert.deepStrictEqual(yield* fs.readDirectory(`${home}/.codex-gpt`), [])
+      const shared = yield* juggler(["account", "add", "gpt2", "--provider", "codex", "--share", "CLAUDE.md"])
+      assert.strictEqual(shared.code, 2)
+
+      yield* fs.writeFileString(`${home}/.codex-gpt/auth.json`, "{}")
+      yield* fs.makeDirectory(`${home}/.gemini/antigravity-cli`, { recursive: true })
+      yield* fs.writeFileString(`${home}/.gemini/antigravity-cli/antigravity-oauth-token`, "x")
+      const init = yield* juggler(["init", "--force"])
+      assert.strictEqual(init.code, 0, init.stderr)
+      const Rows = Schema.Array(
+        Schema.Struct({ name: Schema.String, provider: Schema.String, dir: Schema.String }),
+      )
+      const rows = dataOf(Rows, yield* juggler(["account", "list", "--json"]))
+      assert.deepInclude(rows, { name: "gpt", provider: "codex", dir: `${home}/.codex-gpt` })
+      assert.deepInclude(rows, { name: "agy", provider: "agy", dir: "default" })
+    }),
+  )
 })

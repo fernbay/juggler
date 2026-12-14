@@ -11,7 +11,8 @@ import {
 } from "#domain/Domain.ts"
 import { NoRoute } from "#domain/Errors.ts"
 import { HOUR, span, stamp } from "#domain/Format.ts"
-import { familyOf, knownFamilies } from "#domain/Model.ts"
+import { familyOf, familyProviders, knownFamilies, providerOf } from "#domain/Model.ts"
+import { type Provider, providers } from "#domain/Provider.ts"
 
 export interface RouteInput {
   readonly config: JugglerConfig
@@ -24,6 +25,8 @@ export interface RouteInput {
 export interface RouteRequest {
   readonly client: string | null
   readonly model: string | null
+  // Default: the provider of the model's family, else claude.
+  readonly provider?: Provider | null
 }
 
 const MIN_HOURS_TO_RESET = 0.25
@@ -64,9 +67,17 @@ interface Ceiling {
 const ceilingsOf = (input: RouteInput, account: Account, usage: Usage, family: string | null) => {
   const { ceilings } = account
   const modelWindow = family === null ? undefined : usage.models[family]
+  const modelSession = family === null ? undefined : usage.sessions?.[family]
   const checks: Array<Ceiling & { readonly needsReset: boolean }> = []
   if (usage.session !== null)
     checks.push({ name: "5-hour", window: usage.session, ceiling: ceilings.session, needsReset: true })
+  if (family !== null && modelSession !== undefined)
+    checks.push({
+      name: `${family} 5-hour`,
+      window: modelSession,
+      ceiling: ceilings.session,
+      needsReset: true,
+    })
   if (usage.weekly !== null)
     checks.push({ name: "weekly", window: usage.weekly, ceiling: ceilings.weekly, needsReset: false })
   if (family !== null && modelWindow !== undefined) {
@@ -104,8 +115,10 @@ const usageGate = (input: RouteInput, account: Account, usage: Usage, family: st
     rate = Math.min(rate, (ceiling - modelWindow.pct) / hoursToReset(modelWindow, now))
   }
 
-  const session = usage.session
-  if (session !== null && session.pct >= ceilings.slowSession) {
+  const session = [usage.session, family === null ? undefined : usage.sessions?.[family]]
+    .filter(Predicate.isNotNullish)
+    .find((window) => window.pct >= ceilings.slowSession)
+  if (session !== undefined) {
     return open(rate * 0.5, `open, ${pct1(rate * 0.5)}/h (halved: 5-hour at ${pct1(session.pct)})`)
   }
   return open(rate, `open, ${pct1(rate)}/h`)
@@ -125,7 +138,8 @@ const staleGate = (input: RouteInput, account: Account, usage: Usage, family: st
   return unknown("reading is stale")
 }
 
-const accountGate = (input: RouteInput, account: Account, family: string | null): Gate => {
+const accountGate = (input: RouteInput, account: Account, requested: string | null): Gate => {
+  const family = requested ?? providers[account.provider].defaultFamily
   if (!account.enabled) return closed("disabled")
   if (!input.withCredentials.has(account.name)) return closed("no credentials")
 
@@ -140,6 +154,7 @@ const accountGate = (input: RouteInput, account: Account, family: string | null)
     // A dead login fails every session it is given, so it takes none until the next probe succeeds.
     if (reading.reason === "signed_out") return closed("sign-in expired; run /login")
     if (reading.reason === "no_credentials") return closed("login unreadable")
+    if (reading.reason === "unavailable") return closed(reading.detail)
     const last = input.state.lastUsage?.[account.name]
     const gate = last === undefined ? undefined : staleGate(input, account, last, family)
     return gate?.kind === "closed" ? gate : unknown(`probe failed: ${reading.reason}`)
@@ -155,8 +170,9 @@ interface Assessed {
   readonly verdict: Verdict
 }
 
-const assess = (input: RouteInput, family: string | null): ReadonlyArray<Assessed> => {
-  const gates = input.config.accounts.map((account) => ({
+const assess = (input: RouteInput, family: string | null, provider: Provider): ReadonlyArray<Assessed> => {
+  const accounts = input.config.accounts.filter((account) => account.provider === provider)
+  const gates = accounts.map((account) => ({
     account,
     gate: accountGate(input, account, family),
   }))
@@ -177,8 +193,11 @@ const assess = (input: RouteInput, family: string | null): ReadonlyArray<Assesse
   })
 }
 
-export const verdicts = (input: RouteInput, family: string | null): ReadonlyArray<Verdict> =>
-  assess(input, family).map(({ verdict }) => verdict)
+export const verdicts = (
+  input: RouteInput,
+  family: string | null,
+  provider: Provider,
+): ReadonlyArray<Verdict> => assess(input, family, provider).map(({ verdict }) => verdict)
 
 // FNV-1a alone leaves names that differ only in their last byte (worker-1, worker-2) within a few
 // percent of each other; the murmur3 fmix32 finaliser spreads them over the whole range.
@@ -237,6 +256,7 @@ const choose = (
 }
 
 interface Attempt {
+  readonly provider: Provider
   readonly model: string | null
   readonly family: string | null
   readonly verdicts: ReadonlyArray<Verdict>
@@ -245,10 +265,19 @@ interface Attempt {
 }
 
 // A family no rule or window is known for would skip every deny and model ceiling, so it is
-// refused until the config names it in [models.<family>].
-const refusal = (input: RouteInput, model: string | null, family: string | null): string | null => {
+// refused until the config names it in [models.<family>]. agy runs models of every provider.
+const refusal = (
+  input: RouteInput,
+  model: string | null,
+  family: string | null,
+  provider: Provider,
+): string | null => {
   if (model === null) return null
   if (family === null) return `${model} is not a model name`
+  const owner = familyProviders.get(family)
+  if (owner !== undefined && owner !== provider && provider !== "agy") {
+    return `${model} does not run in ${providers[provider].product}`
+  }
   if (Object.hasOwn(input.config.models, family)) {
     return input.config.models[family]?.deny === true ? `${family} is denied by config` : null
   }
@@ -257,11 +286,17 @@ const refusal = (input: RouteInput, model: string | null, family: string | null)
     : `${family} is not a known model family; add [models.${family}] to route it`
 }
 
-const attempt = (input: RouteInput, client: string | null, model: string | null): Attempt => {
+const attempt = (
+  input: RouteInput,
+  client: string | null,
+  model: string | null,
+  provider: Provider,
+): Attempt => {
   const family = model === null ? null : familyOf(model)
-  const assessed = assess(input, family)
-  const refused = refusal(input, model, family)
+  const assessed = assess(input, family, provider)
+  const refused = refusal(input, model, family, provider)
   return {
+    provider,
     model,
     family,
     verdicts: assessed.map(({ verdict }) => verdict),
@@ -273,6 +308,7 @@ const attempt = (input: RouteInput, client: string | null, model: string | null)
 const decision = (tried: Attempt, choice: Choice, fellBack: boolean, why: string): Decision =>
   new Decision({
     account: choice.account.name,
+    provider: tried.provider,
     dir: choice.account.dir,
     model: tried.model,
     family: tried.family,
@@ -281,18 +317,21 @@ const decision = (tried: Attempt, choice: Choice, fellBack: boolean, why: string
     verdicts: tried.verdicts,
   })
 
+// The fallback model is tried only when its provider is the request's, since the caller has already
+// chosen which CLI to start.
 export const resolve = (input: RouteInput, request: RouteRequest): Result.Result<Decision, NoRoute> => {
-  const first = attempt(input, request.client, request.model)
+  const provider = request.provider ?? providerOf(request.model)
+  const first = attempt(input, request.client, request.model, provider)
   if (first.choice !== null) return Result.succeed(decision(first, first.choice, false, first.choice.why))
 
   const fallback = input.config.fallbackModel
-  if (fallback === null || familyOf(fallback) === first.family) {
+  if (fallback === null || familyOf(fallback) === first.family || providerOf(fallback) !== provider) {
     return Result.fail(
       new NoRoute({ model: request.model, message: first.problem, verdicts: first.verdicts }),
     )
   }
 
-  const second = attempt(input, request.client, fallback)
+  const second = attempt(input, request.client, fallback, provider)
   if (second.choice !== null) {
     const why = `${first.problem}; fell back to ${fallback}, ${second.choice.why}`
     return Result.succeed(decision(second, second.choice, true, why))

@@ -1,4 +1,5 @@
-import { DateTime, Schema, SchemaTransformation } from "effect"
+import { DateTime, Effect, Schema, SchemaTransformation } from "effect"
+import { Provider } from "#domain/Provider.ts"
 
 // The default account leaves CLAUDE_CONFIG_DIR unset. Setting it to ~/.claude is not equivalent:
 // Claude Code then reads .claude.json from inside that directory instead of from ~.
@@ -30,11 +31,17 @@ export class Ceilings extends Schema.Class<Ceilings>("juggler/Ceilings")({
 
 export class Account extends Schema.Class<Account>("juggler/Account")({
   name: AccountName,
+  provider: Provider.pipe(Schema.withConstructorDefault(Effect.succeed("claude" as const))),
   dir: Schema.String,
   weight: Schema.Number.check(Schema.isGreaterThan(0)),
   enabled: Schema.Boolean,
   ceilings: Ceilings,
 }) {}
+
+// The command juggler runs for each provider: to read usage (codex, agy) and when run is given none.
+export const Commands = Schema.Struct({ claude: Schema.String, codex: Schema.String, agy: Schema.String })
+export type Commands = typeof Commands.Type
+export const defaultCommands: Commands = { claude: "claude", codex: "codex", agy: "agy" }
 
 export class ModelRule extends Schema.Class<ModelRule>("juggler/ModelRule")({
   maxPct: Schema.NullOr(Percent),
@@ -52,6 +59,7 @@ export class JugglerConfig extends Schema.Class<JugglerConfig>("juggler/JugglerC
   interval: Schema.Int.check(Schema.isGreaterThanOrEqualTo(30)),
   staleAfter: Schema.Int,
   keepalive: Schema.Struct({ enabled: Schema.Boolean, model: Schema.String, claude: Schema.String }),
+  commands: Commands.pipe(Schema.withConstructorDefault(Effect.succeed(defaultCommands))),
   alerts: Schema.Struct({ nearFullPct: Percent, command: Schema.NullOr(Schema.String) }),
 }) {}
 
@@ -65,6 +73,8 @@ export class Usage extends Schema.TaggedClass<Usage>()("Usage", {
   session: Schema.NullOr(UsageWindow),
   weekly: Schema.NullOr(UsageWindow),
   models: Schema.Record(Schema.String, UsageWindow),
+  // A family's own 5-hour window, for a provider that meters families separately (agy).
+  sessions: Schema.optionalKey(Schema.Record(Schema.String, UsageWindow)),
   locked: Schema.Boolean,
 }) {}
 
@@ -75,6 +85,7 @@ export const ProbeFailureReason = Schema.Literals([
   "http_error",
   "network",
   "bad_response",
+  "unavailable",
 ])
 export type ProbeFailureReason = typeof ProbeFailureReason.Type
 
@@ -148,6 +159,7 @@ export class Verdict extends Schema.Class<Verdict>("juggler/Verdict")({
 
 export class Decision extends Schema.Class<Decision>("juggler/Decision")({
   account: Schema.String,
+  provider: Provider,
   dir: Schema.String,
   model: Schema.NullOr(Schema.String),
   family: Schema.NullOr(Schema.String),

@@ -1,14 +1,18 @@
 {
   "name": "@fernbay/juggler",
-  "version": "0.1.1",
-  "description": "Route Claude Code sessions across several Claude subscriptions by live usage, with limits you choose.",
+  "version": "0.2.0",
+  "description": "Start Claude Code, Codex and Antigravity sessions on the subscription with the most room, by live usage, with limits you choose.",
   "keywords": [
     "anthropic",
+    "antigravity",
     "claude",
     "claude-code",
     "cli",
+    "codex",
     "effect",
+    "gemini",
     "mcp",
+    "openai",
     "rate-limits",
     "usage"
   ],
@@ -50,16 +54,16 @@
     "prepare": "vp config --no-agent"
   },
   "devDependencies": {
-    "@effect/platform-node": "4.1.7",
-    "@effect/vitest": "4.1.7",
-    "@types/node": "22.20.7",
-    "effect": "4.1.7",
+    "@effect/platform-node": "4.2.1",
+    "@effect/vitest": "4.2.1",
+    "@types/node": "22.20.8",
+    "effect": "4.2.1",
     "smol-toml": "1.9.1",
     "typescript": "7.0.2",
-    "vite-plus": "1.8.0"
+    "vite-plus": "1.10.0"
   },
   "engines": {
     "node": ">=22.19"
   },
-  "packageManager": "pnpm@12.23.0"
+  "packageManager": "pnpm@12.29.0"
 }

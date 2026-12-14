@@ -18,7 +18,7 @@ import { Paths } from "#services/Paths.ts"
 import { StateStore } from "#services/StateStore.ts"
 import { UsageApi } from "#services/UsageApi.ts"
 
-const makeConfig = (accounts: ReadonlyArray<Account>) =>
+const makeConfig = (accounts: ReadonlyArray<Account>, command = "claude", codex = "codex") =>
   new JugglerConfig({
     path: "/unused/config.toml",
     accounts,
@@ -30,6 +30,7 @@ const makeConfig = (accounts: ReadonlyArray<Account>) =>
     interval: 60,
     staleAfter: 1800,
     keepalive: { enabled: false, model: "haiku", claude: "claude" },
+    commands: { claude: command, codex, agy: "agy" },
     alerts: { nearFullPct: 90, command: null },
   })
 
@@ -44,6 +45,7 @@ export const weekly = (at: number, pct: number) =>
 
 const ENV_LINES = [
   "CLAUDE_CONFIG_DIR",
+  "CODEX_HOME",
   "JUGGLER_ACCOUNT",
   "ANTHROPIC_MODEL",
   "ANTHROPIC_API_KEY",
@@ -68,6 +70,8 @@ export const setup = Effect.gen(function* () {
     ].join("\n"),
   )
   yield* fs.chmod(command, 0o755)
+  const codex = path.join(home, "codex")
+  yield* fs.symlink(command, codex)
 
   const work = new Account({
     name: "work",
@@ -79,6 +83,14 @@ export const setup = Effect.gen(function* () {
   const personal = new Account({
     name: "personal",
     dir: DEFAULT_DIR,
+    weight: 1,
+    enabled: true,
+    ceilings: Ceilings.defaults,
+  })
+  const gpt = new Account({
+    name: "gpt",
+    provider: "codex",
+    dir: path.join(home, "gpt"),
     weight: 1,
     enabled: true,
     ceilings: Ceilings.defaults,
@@ -97,7 +109,7 @@ export const setup = Effect.gen(function* () {
       ConfigStore,
       ConfigStore.of({
         exists: Effect.succeed(true),
-        load: Effect.succeed(makeConfig([work, personal])),
+        load: Effect.succeed(makeConfig([work, personal, gpt], command, codex)),
         save: () => Effect.die("unused"),
         locked: (change) => change,
         initial: () => makeConfig([]),
@@ -151,7 +163,21 @@ export const setup = Effect.gen(function* () {
     return { args, env: Object.fromEntries(ENV_LINES.map((name, i) => [name, values[i]])) }
   })
 
-  return { fs, out, command, work, personal, store, probes, notices, launch, setReadings, session }
+  return {
+    fs,
+    out,
+    command,
+    codex,
+    work,
+    personal,
+    gpt,
+    store,
+    probes,
+    notices,
+    launch,
+    setReadings,
+    session,
+  }
 })
 
 export const run = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem | Path.Path | Scope.Scope>) =>

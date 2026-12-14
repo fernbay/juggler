@@ -3,6 +3,7 @@ import { McpProtocol, McpServer, Tool, Toolkit } from "effect/ai"
 import pkg from "#package.json" with { type: "json" }
 import { Decision, JugglerEvent } from "#domain/Domain.ts"
 import { ConfigError, NoRoute, StateError } from "#domain/Errors.ts"
+import { Provider } from "#domain/Provider.ts"
 import { resolve } from "#routing/Router.ts"
 import { Status, statusOf } from "#routing/Status.ts"
 import type { ConfigStore } from "#services/ConfigStore.ts"
@@ -17,7 +18,7 @@ const Failure = Schema.Union([ConfigError, StateError, NoRoute])
 const JugglerTools = Toolkit.make(
   Tool.make("juggler_status", {
     description:
-      "Every Claude account juggler routes to: usage windows (percent and reset time), whether it is open for new sessions and why, its share, and how long ago the daemon last probed.",
+      "Every account juggler routes to (Claude, Codex and Antigravity): usage windows (percent and reset time), whether it is open for new sessions and why, its share among its provider's accounts, and how long ago the daemon last probed.",
     success: Status,
     failure: Failure,
   })
@@ -30,7 +31,12 @@ const JugglerTools = Toolkit.make(
       client: Schema.optional(Schema.String).annotate({
         description: "A stable caller name; the same client keeps landing on the same account",
       }),
-      model: Schema.optional(Schema.String).annotate({ description: "A model id or alias, e.g. opus" }),
+      model: Schema.optional(Schema.String).annotate({
+        description: "A model id or alias, e.g. opus or gpt-6.3-astra",
+      }),
+      provider: Schema.optional(Provider).annotate({
+        description: "claude, codex or agy; default: the provider of the model's family, else claude",
+      }),
     }),
     success: Decision,
     failure: Failure,
@@ -69,8 +75,12 @@ const JugglerToolsLive = JugglerTools.toLayer(
       juggler_status: Effect.fn("McpServer.status")(function* () {
         return statusOf(yield* currentInput)
       }),
-      juggler_pick: Effect.fn("McpServer.pick")(function* ({ client, model }) {
-        const decision = resolve(yield* currentInput, { client: client ?? null, model: model ?? null })
+      juggler_pick: Effect.fn("McpServer.pick")(function* ({ client, model, provider }) {
+        const decision = resolve(yield* currentInput, {
+          client: client ?? null,
+          model: model ?? null,
+          provider: provider ?? null,
+        })
         return yield* Result.match(decision, {
           onSuccess: Effect.succeed,
           onFailure: (noRoute) => Effect.fail(explain(noRoute)),

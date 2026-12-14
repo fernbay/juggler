@@ -44,16 +44,16 @@ const lockFailed = (error: LockError) =>
   })
 
 // A transient failure keeps the last good reading until it is stale, so one network blip does not
-// turn a known account into an unknown one. A dead login replaces it at once, so the router closes
-// the account. Once a failure replaces it, the good reading moves to lastUsage, where the router
+// turn a known account into an unknown one. A dead login or a missing CLI replaces it at once, so
+// the router closes the account. Once a failure replaces it, the good reading moves to lastUsage, where the router
 // still honours a window it showed full until that window resets.
-export const deadLogin = (reading: Reading) =>
+export const failsEverySession = (reading: Reading) =>
   Predicate.isTagged(reading, "ProbeFailed") &&
-  (reading.reason === "signed_out" || reading.reason === "no_credentials")
+  (reading.reason === "signed_out" || reading.reason === "no_credentials" || reading.reason === "unavailable")
 
 const mergeReading = (previous: Reading | undefined, next: Reading, staleMillis: number): Reading =>
   Predicate.isTagged(next, "ProbeFailed") &&
-  !deadLogin(next) &&
+  !failsEverySession(next) &&
   Predicate.isTagged(previous, "Usage") &&
   next.at - previous.at <= staleMillis
     ? previous

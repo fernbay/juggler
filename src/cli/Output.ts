@@ -1,6 +1,8 @@
 import { Cause, Console, Effect, Predicate, Runtime, Schema } from "effect"
 import { CliError, CliOutput, Flag } from "effect/cli"
+import { type Account, DEFAULT_DIR } from "#domain/Domain.ts"
 import { ConfigError, CredentialsError, DaemonRunning, isNoRoute } from "#domain/Errors.ts"
+import { providers } from "#domain/Provider.ts"
 import { shellQuote } from "#domain/Format.ts"
 
 export class UsageError extends Schema.TaggedError<UsageError>()("UsageError", {
@@ -47,10 +49,18 @@ export const table = (rows: ReadonlyArray<ReadonlyArray<string>>): string => {
 
 export const plural = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? "" : "s"}`
 
-export const loginStep = (dir: string | null): string =>
-  dir === null
-    ? "run claude in a terminal and type /login"
-    : `run CLAUDE_CONFIG_DIR=${shellQuote(dir)} claude in a terminal and type /login`
+export const loginStep = (account: Pick<Account, "provider" | "dir">): string => {
+  const set =
+    account.dir === DEFAULT_DIR ? "" : `${providers[account.provider].dirVar}=${shellQuote(account.dir)} `
+  switch (account.provider) {
+    case "claude":
+      return `run ${set}claude in a terminal and type /login`
+    case "codex":
+      return `run ${set}codex login`
+    case "agy":
+      return `run ${set}agy in a terminal and sign in`
+  }
+}
 
 export const presenter: CliOutput.Presenter = {
   present: (event) =>

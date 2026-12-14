@@ -16,7 +16,9 @@ import {
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { type Account, DEFAULT_DIR } from "#domain/Domain.ts"
 import { CredentialsError } from "#domain/Errors.ts"
+import { providers } from "#domain/Provider.ts"
 import { Paths } from "#services/Paths.ts"
+import { accountDir } from "#services/ConfigFile.ts"
 
 export interface OAuthToken {
   readonly accessToken: Redacted.Redacted
@@ -73,8 +75,9 @@ export class Credentials extends Context.Service<
         const paths = yield* Paths
         const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
 
-        const fileOf = (account: Account) =>
-          path.join(isDefault(account) ? paths.claudeHome : account.dir, ".credentials.json")
+        const fileOf = (account: Account) => {
+          return path.join(accountDir(account, { path, home: paths.home }), providers[account.provider].login)
+        }
 
         const keychainUser = yield* Config.option(Config.String("USER")).pipe(
           Effect.map(Option.filter((user) => user !== "")),
@@ -128,7 +131,7 @@ export class Credentials extends Context.Service<
           )
 
         const missingFile = (account: Account) =>
-          platform === "darwin"
+          platform === "darwin" && account.provider === "claude"
             ? fromKeychain(account)
             : Effect.fail(fail(account, "missing", `no login: ${fileOf(account)} not found`))
 
@@ -142,7 +145,15 @@ export class Credentials extends Context.Service<
             Effect.flatMap((text) => (text.trim() === "" ? missingFile(account) : Effect.succeed(text))),
           )
 
+        // Only Claude logins are read: codex and agy read their own when juggler asks them for usage.
         const read = Effect.fn("Credentials.read")(function* (account: Account) {
+          if (account.provider !== "claude") {
+            return yield* fail(
+              account,
+              "missing",
+              `juggler does not read ${providers[account.provider].product} logins`,
+            )
+          }
           const text = yield* readText(account)
           // The decode issue is dropped on purpose: its text can quote the file, token included.
           const { claudeAiOauth: oauth } = yield* decodeCredentials(text).pipe(
@@ -169,7 +180,7 @@ export class Credentials extends Context.Service<
         const exists = Effect.fn("Credentials.exists")(function* (account: Account) {
           const info = yield* Effect.option(fs.stat(fileOf(account)))
           if (Option.isSome(info) && info.value.type === "File" && info.value.size > 0n) return true
-          return platform === "darwin" ? yield* inKeychain(account) : false
+          return platform === "darwin" && account.provider === "claude" ? yield* inKeychain(account) : false
         })
 
         return Credentials.of({ read, exists })

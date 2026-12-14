@@ -11,7 +11,8 @@ same layout.
 | Config file | `$XDG_CONFIG_HOME/juggler/config.toml`, else `~/.config/juggler/config.toml` | `JUGGLER_CONFIG`    |
 | State       | `$XDG_STATE_HOME/juggler`, else `~/.local/state/juggler`                     | `JUGGLER_STATE_DIR` |
 
-`HOME` must be set. Relative `XDG_*` values are ignored, as the XDG specification requires. The
+`HOME` must be set; `JUGGLER_HOME`, when set, is used in its place. juggler sets it for sessions on
+agy accounts, which run with `HOME` pointing at the account. Relative `XDG_*` values are ignored, as the XDG specification requires. The
 state directory is created on start with mode `0700`.
 
 ## Rules
@@ -53,7 +54,8 @@ ceiling covers.
 ## `[models.<family>]`
 
 Rules for one model family. The table name is the family, not a full model id: `opus` covers
-`claude-opus-5-5`, `opus` and `Claude Opus 4`, and the aliases `best`, `opusplan` and `default`.
+`claude-opus-5-5`, `opus` and `Claude Opus 4`, and the aliases `best`, `opusplan` and `default`;
+`gpt` covers `gpt-6.3-astra`; `gemini` covers `gemini-4-neon-high`.
 juggler names the family to use if you write something else. A table for a family juggler does not
 know, even an empty one, lets requests for it be routed; see
 [routing.md](routing.md#families-juggler-does-not-know).
@@ -65,23 +67,37 @@ know, even an empty one, lets requests for it be routed; see
 
 ## `[[accounts]]`
 
-One table per Claude subscription, in the order `strategy = "ordered"` uses.
+One table per subscription, in the order `strategy = "ordered"` uses.
 
-| Key                | Type    | Default         | Meaning                                                                                                                     |
-| ------------------ | ------- | --------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `name`             | string  | required        | Your label: letters, digits, `-` and `_`, starting with a letter or digit, at most 32 characters. Unique.                   |
-| `dir`              | string  | required        | `"default"` for the login in `~/.claude`, or the absolute path of a Claude Code config directory. `~/` is expanded. Unique. |
-| `weight`           | number  | `1`             | Multiplies the account's share under `balance`. Must be above 0; use `enabled = false` to take an account out.              |
-| `enabled`          | boolean | `true`          | A disabled account is never picked or probed.                                                                               |
-| `max_session_pct`  | percent | from `[limits]` | Per-account override.                                                                                                       |
-| `max_weekly_pct`   | percent | from `[limits]` | Per-account override.                                                                                                       |
-| `max_model_pct`    | percent | from `[limits]` | Per-account override.                                                                                                       |
-| `slow_session_pct` | percent | from `[limits]` | Per-account override.                                                                                                       |
+| Key                | Type    | Default         | Meaning                                                                                                             |
+| ------------------ | ------- | --------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `name`             | string  | required        | Your label: letters, digits, `-` and `_`, starting with a letter or digit, at most 32 characters. Unique.           |
+| `provider`         | string  | `"claude"`      | `"claude"` (Claude Code), `"codex"` (Codex with a ChatGPT plan) or `"agy"` (Antigravity).                           |
+| `dir`              | string  | required        | `"default"` for the CLI's own login, or the absolute path of the account's directory (see below). `~/` is expanded. |
+| `weight`           | number  | `1`             | Multiplies the account's share under `balance`. Must be above 0; use `enabled = false` to take an account out.      |
+| `enabled`          | boolean | `true`          | A disabled account is never picked or probed.                                                                       |
+| `max_session_pct`  | percent | from `[limits]` | Per-account override.                                                                                               |
+| `max_weekly_pct`   | percent | from `[limits]` | Per-account override.                                                                                               |
+| `max_model_pct`    | percent | from `[limits]` | Per-account override.                                                                                               |
+| `slow_session_pct` | percent | from `[limits]` | Per-account override.                                                                                               |
 
-Write `dir = "default"` rather than `dir = "~/.claude"`; juggler rejects the latter. Claude Code
-treats an explicit `CLAUDE_CONFIG_DIR=~/.claude` differently from an unset one (it then looks for
+What `dir` names depends on the provider:
+
+| Provider | `dir` is                         | `"default"` means | juggler sets        | Login file in `dir`                               |
+| -------- | -------------------------------- | ----------------- | ------------------- | ------------------------------------------------- |
+| `claude` | a Claude Code config directory   | `~/.claude`       | `CLAUDE_CONFIG_DIR` | `.credentials.json` (or the macOS Keychain)       |
+| `codex`  | a Codex home                     | `~/.codex`        | `CODEX_HOME`        | `auth.json`                                       |
+| `agy`    | the home directory agy runs with | your own `HOME`   | `HOME`              | `.gemini/antigravity-cli/antigravity-oauth-token` |
+
+Two accounts of one provider cannot share a `dir`. For the default directory write
+`dir = "default"`; juggler rejects `~/.claude`, `~/.codex` and, for agy, `~`. Claude Code treats an
+explicit `CLAUDE_CONFIG_DIR=~/.claude` differently from an unset one (it then looks for
 `.claude.json` inside that directory instead of in your home directory), so the default login is
 only reached by leaving the variable unset.
+
+agy has no variable for its login directory, so a second agy account is a second home directory,
+and its sessions run with `HOME` set to it. juggler finds a Codex login only in `auth.json`; a
+Codex configured to keep its login in the system keyring shows as having none.
 
 ## `[daemon]`
 
@@ -99,11 +115,26 @@ An account you do not use for a while can lose its sign-in when its access token
 unrefreshed. Keepalive starts a one-line session shortly before that happens, which makes Claude
 Code refresh the token.
 
-| Key       | Type    | Default    | Meaning                                      |
-| --------- | ------- | ---------- | -------------------------------------------- |
-| `enabled` | boolean | `true`     | Turn keepalive sessions on or off.           |
-| `model`   | string  | `"haiku"`  | Model for the keepalive session.             |
-| `claude`  | string  | `"claude"` | The Claude Code executable, by name or path. |
+| Key       | Type    | Default           | Meaning                                      |
+| --------- | ------- | ----------------- | -------------------------------------------- |
+| `enabled` | boolean | `true`            | Turn keepalive sessions on or off.           |
+| `model`   | string  | `"haiku"`         | Model for the keepalive session.             |
+| `claude`  | string  | `commands.claude` | The Claude Code executable, by name or path. |
+
+## `[commands]`
+
+The command for each provider, by name or path. `juggler run` starts it when you give no command,
+and juggler reads Codex and agy usage through it. Set a path when the daemon runs with a shorter
+`PATH` than your shell, as a systemd or launchd service does.
+
+| Key      | Default    | Meaning                                                     |
+| -------- | ---------- | ----------------------------------------------------------- |
+| `claude` | `"claude"` | Claude Code. `keepalive.claude` defaults to this.           |
+| `codex`  | `"codex"`  | Codex. juggler runs `codex app-server` to read usage.       |
+| `agy`    | `"agy"`    | Antigravity. juggler runs `agy usage --json` to read usage. |
+
+An account whose command cannot start is closed with the reason `could not start <command>`, and
+opens again with the next probe that succeeds.
 
 ## `[alerts]`
 
@@ -164,6 +195,9 @@ enabled = false
 model = "sonnet"
 claude = "/opt/claude/bin/claude"
 
+[commands]
+codex = "/usr/local/bin/codex"
+
 [alerts]
 near_full_pct = 85
 command = 'notify-send juggler "$JUGGLER_ALERT"'
@@ -182,8 +216,14 @@ max_weekly_pct = 80
 name = "spare"
 dir = "/srv/claude/spare"
 enabled = false
+
+[[accounts]]
+name = "chatgpt"
+provider = "codex"
+dir = "default"
 ```
 
 Here `personal` gets twice the share it would otherwise have, keeps a fifth of its week free, and
-uses the other ceilings from `[limits]`. `spare` is kept in the file but never used. Opus sessions
+uses the other ceilings from `[limits]`. `spare` is kept in the file but never used. `chatgpt` is
+the Codex login in `~/.codex`, and takes only Codex sessions. Opus sessions
 stop at 85% of an account's Opus window, and Haiku requests are routed as Sonnet.

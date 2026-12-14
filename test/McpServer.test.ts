@@ -10,9 +10,11 @@ import {
   JugglerConfig,
   JugglerEvent,
   Marker,
+  ModelRule,
   ProbeFailed,
   StateFile,
   Usage,
+  UsageWindow,
 } from "#domain/Domain.ts"
 import { CredentialsError } from "#domain/Errors.ts"
 import { HOUR, stamp } from "#domain/Format.ts"
@@ -31,8 +33,8 @@ const account = (name: string, dir: string) =>
 const usage = (weeklyPct: number, models: Usage["models"] = {}) =>
   new Usage({
     at: NOW - 60_000,
-    session: { pct: 10, resetsAt: NOW + HOUR },
-    weekly: { pct: weeklyPct, resetsAt: NOW + 50 * HOUR },
+    session: new UsageWindow({ pct: 10, resetsAt: NOW + HOUR }),
+    weekly: new UsageWindow({ pct: weeklyPct, resetsAt: NOW + 50 * HOUR }),
     models,
     locked: false,
   })
@@ -132,7 +134,7 @@ describe("McpServer", () => {
       Effect.gen(function* () {
         const client = yield* setup({
           state: state({
-            work: usage(40, { opus: { pct: 30, resetsAt: NOW + 50 * HOUR } }),
+            work: usage(40, { opus: new UsageWindow({ pct: 30, resetsAt: NOW + 50 * HOUR }) }),
             personal: usage(100),
           }),
         })
@@ -204,7 +206,8 @@ describe("McpServer", () => {
     run(
       Effect.gen(function* () {
         const client = yield* setup({
-          config: (c) => new JugglerConfig({ ...c, models: { haiku: { maxPct: null, deny: true } } }),
+          config: (c) =>
+            new JugglerConfig({ ...c, models: { haiku: new ModelRule({ maxPct: null, deny: true }) } }),
           state: state({ work: usage(100), personal: usage(100) }),
         })
         const closed = yield* client.callTool({ name: "juggler_pick", arguments: { client: "ci" } })

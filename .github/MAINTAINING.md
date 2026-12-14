@@ -15,9 +15,9 @@
 
    ```sh
    version=X.Y.Z
-   curl -fsSLO "https://github.com/rollhome/juggler/releases/download/v$version/rollhome-juggler-$version.tgz"
-   gh attestation verify "rollhome-juggler-$version.tgz" --repo rollhome/juggler
-   npm publish "./rollhome-juggler-$version.tgz"
+   curl -fsSLO "https://github.com/rollhome/juggler/releases/download/v$version/fernbay-juggler-$version.tgz"
+   gh attestation verify "fernbay-juggler-$version.tgz" --repo rollhome/juggler
+   npm publish "./fernbay-juggler-$version.tgz"
    ```
 
    For a prerelease, add `--tag next` to `npm publish`.

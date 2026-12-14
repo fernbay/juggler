@@ -92,8 +92,9 @@ juggler --help
 juggler init
 ```
 
-`init` looks for Claude Code config directories that already hold a login (`~/.claude`,
-`~/.claude-*` and `~/.claude-accounts/*`) and writes a config with one account for each. If a
+`init` looks for directories that already hold a login (for Claude Code `~/.claude`, `~/.claude-*`
+and `~/.claude-accounts/*`; for Codex `~/.codex` and `~/.codex-*`; for agy the home directory and
+`~/.agy-*`) and writes a config with one account for each. If a
 config already exists it refuses; that is fine, keep the existing one.
 
 Verify:
@@ -102,8 +103,7 @@ Verify:
 juggler account list
 ```
 
-Show the user the list and ask whether every Claude subscription they want juggler to use is on
-it.
+Show the user the list and ask whether every subscription they want juggler to use is on it.
 
 ## 4. Add the missing accounts
 
@@ -119,7 +119,9 @@ files (`CLAUDE.md`, `settings.json`, `agents`, `commands`, `skills`, `plugins`) 
 `~/.claude`, adds it to the config, and prints the command that signs in to it. Pass
 `--dir <path>` only if the user wants the directory somewhere specific. If the subscription to add
 is the login in `~/.claude` itself (for example the user signed in there after `juggler init`),
-run `juggler account add <name> --dir default` instead.
+run `juggler account add <name> --dir default` instead. For a ChatGPT plan used through Codex add
+`--provider codex`, and for a Google plan used through agy add `--provider agy`; the printed
+sign-in step then uses that CLI.
 
 Give the user that printed step exactly as printed and ask them to follow it **in another
 terminal**, signing in with the subscription this account is for. It has this shape:

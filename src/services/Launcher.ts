@@ -1,11 +1,14 @@
 import { constants } from "node:os"
+import { basename } from "node:path"
 import { Array as Arr, Clock, Console, Context, Effect, Layer, type PlatformError, Predicate } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { type Account, type Decision, type JugglerConfig, SessionRecord } from "#domain/Domain.ts"
+import { Provider } from "#domain/Provider.ts"
 import { type ConfigError, isNoRoute, LaunchError, type NoRoute, type StateError } from "#domain/Errors.ts"
 import { type RouteRequest, resolve } from "#routing/Router.ts"
-import { decisionEnv, type Env, overriddenVars, providerVars, requestedModel } from "#services/AccountEnv.ts"
-import type { ConfigStore } from "#services/ConfigStore.ts"
+import { decisionEnv, type Env, overriddenVars, providerVars, routeRequest } from "#services/AccountEnv.ts"
+import { Paths } from "#services/Paths.ts"
+import { ConfigStore } from "#services/ConfigStore.ts"
 import type { Credentials } from "#services/Credentials.ts"
 import { routeInput } from "#services/RouteInput.ts"
 import { StateStore, withReading } from "#services/StateStore.ts"
@@ -33,6 +36,21 @@ const exitCodeOf = (error: PlatformError.PlatformError): number => {
 
 const hasModelFlag = (args: ReadonlyArray<string>) =>
   args.some((arg) => arg === "--model" || arg.startsWith("--model="))
+
+// Codex and agy read the model only from their command line.
+const commandOf = (config: JugglerConfig, decision: Decision, given: ReadonlyArray<string>) => {
+  if (Arr.isReadonlyArrayNonEmpty(given)) return given
+  const model = decision.provider === "claude" || decision.model === null ? [] : ["--model", decision.model]
+  return [config.commands[decision.provider], ...model]
+}
+
+// One provider's CLI started on another provider's account would run on its own default login, so
+// the command decides the provider.
+const providerOfCommand = (config: JugglerConfig, command: ReadonlyArray<string>): Provider | null => {
+  const [file] = command
+  if (file === undefined) return null
+  return Provider.literals.find((provider) => basename(config.commands[provider]) === basename(file)) ?? null
+}
 
 const ignoreSignal = () => {}
 
@@ -66,6 +84,8 @@ export class Launcher extends Context.Service<
       const store = yield* StateStore
       const usage = yield* UsageApi
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+      const { home } = yield* Paths
+      const configStore = yield* ConfigStore
       const context = yield* Effect.context<ConfigStore | StateStore | Credentials>()
 
       const decide = (request: RouteRequest) =>
@@ -87,17 +107,17 @@ export class Launcher extends Context.Service<
           : decide(request)
 
       const environment = Effect.fnUntraced(function* (decision: Decision) {
-        const removed = yield* overriddenVars
+        const removed = decision.provider === "claude" ? yield* overriddenVars : []
         if (Arr.isReadonlyArrayNonEmpty(removed)) {
           yield* Console.error(
             `juggler: ignoring ${removed.join(", ")} so the session uses the ${decision.account} login`,
           )
         }
-        return decisionEnv(decision)
+        return decisionEnv(decision, home)
       })
 
       const spawnChild = (command: ReadonlyArray<string>, env: Env) => {
-        const [file = "claude", ...args] = command
+        const [file = "", ...args] = command
         return Effect.scoped(
           Effect.gen(function* () {
             yield* leaveSigintToChild
@@ -127,7 +147,7 @@ export class Launcher extends Context.Service<
       }
 
       const refresh = Effect.fnUntraced(function* (config: JugglerConfig, account: Account) {
-        const reading = yield* usage.probe(account)
+        const reading = yield* usage.probe(account, config.commands)
         yield* store.appendSample(account.name, reading)
         yield* store.update((state) => withReading(state, account.name, reading, config.staleAfter * 1000))
       })
@@ -155,11 +175,20 @@ export class Launcher extends Context.Service<
       })
 
       const run = Effect.fn("Launcher.run")(function* (request: LaunchRequest) {
-        const providers = yield* providerVars
-        if (Arr.isReadonlyArrayNonEmpty(providers)) {
+        const named = providerOfCommand(yield* configStore.load, request.command)
+        const flag = request.provider ?? null
+        if (named !== null && flag !== null && flag !== named) {
+          return yield* new LaunchError({
+            command: request.command[0] ?? named,
+            message: `${request.command[0]} is the ${named} CLI and cannot start on a ${flag} account; remove --provider ${flag}`,
+          })
+        }
+        const routed = yield* routeRequest(request.client, request.model, flag ?? named)
+        const switches = routed.provider === "claude" ? yield* providerVars : []
+        if (Arr.isReadonlyArrayNonEmpty(switches)) {
           return yield* new LaunchError({
             command: request.command[0] ?? "claude",
-            message: `${providers.join(", ")} sends the session to another provider, where no subscription applies; unset it to use juggler run`,
+            message: `${switches.join(", ")} sends the session to another provider, where no subscription applies; unset it to use juggler run`,
           })
         }
         if (hasModelFlag(request.command.slice(1))) {
@@ -167,12 +196,11 @@ export class Launcher extends Context.Service<
             "juggler: routing does not see the command's --model; use juggler run --model <model> -- <command> instead",
           )
         }
-        const model = yield* requestedModel(request.model)
-        const { input, decision } = yield* route({ ...request, model })
+        const { input, decision } = yield* route({ ...request, ...routed })
         if (decision.fellBack) yield* Console.error(`juggler: ${decision.why}`)
         const env = yield* environment(decision)
         const startedAt = yield* Clock.currentTimeMillis
-        const exitCode = yield* spawnChild(request.command, env)
+        const exitCode = yield* spawnChild(commandOf(input.config, decision, request.command), env)
         yield* record(input.config, decision, request, startedAt, exitCode).pipe(
           Effect.catch((error) => Console.error(`juggler: could not record the session: ${error.message}`)),
         )

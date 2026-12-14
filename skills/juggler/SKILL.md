@@ -1,26 +1,27 @@
 ---
 name: juggler
-description: Check Claude subscription usage across the user's accounts and start Claude Code sessions on the account with the most room, using juggler. Use when the user asks about usage, limits, remaining allowance or which account to use; before starting headless or long-running Claude Code sessions; when a session reports a usage limit; or when juggler itself misbehaves.
+description: Check subscription usage across the user's Claude, Codex and Antigravity accounts and start agent sessions on the account with the most room, using juggler. Use when the user asks about usage, limits, remaining allowance or which account to use; before starting headless or long-running Claude Code, Codex or agy sessions; when a session reports a usage limit; or when juggler itself misbehaves.
 ---
 
 # juggler
 
-juggler knows each of the user's Claude subscriptions (accounts), reads their usage, and picks an
-account for a new session. It never moves a running session. When this session was started by
+juggler knows each of the user's subscriptions (accounts), each with a provider: `claude` (Claude
+Code), `codex` (Codex) or `agy` (Antigravity). It reads their usage and picks an account for a new
+session. It never moves a running session. When this session was started by
 `juggler run`, `JUGGLER_ACCOUNT` holds the account it runs on.
 
 ## Reading usage
 
 When the juggler MCP server is connected, prefer its read-only tools; otherwise use the CLI.
 
-| Question                                | MCP tool                                  | CLI                                   |
-| --------------------------------------- | ----------------------------------------- | ------------------------------------- |
-| How much is left on each account?       | `juggler_status`                          | `juggler status --json`               |
-| Which account would a session use?      | `juggler_pick` with `{ client?, model? }` | `juggler pick --model <model> --json` |
-| What happened recently (alerts, limits) | `juggler_events` with `{ limit? }`        | `juggler events --limit 20`           |
+| Question                                | MCP tool                                             | CLI                                   |
+| --------------------------------------- | ---------------------------------------------------- | ------------------------------------- |
+| How much is left on each account?       | `juggler_status`                                     | `juggler status --json`               |
+| Which account would a session use?      | `juggler_pick` with `{ client?, model?, provider? }` | `juggler pick --model <model> --json` |
+| What happened recently (alerts, limits) | `juggler_events` with `{ limit? }`                   | `juggler events --limit 20`           |
 
-Report usage in plain words: each account's weekly percentage, the requested model's window when
-it has one, and whether it is open. When an account is closed, quote its reason (`weekly at 97%
+Report usage as short sentences: each account's weekly percentage, the requested model's window
+when it has one, and whether it is open. When an account is closed, quote its reason (`weekly at 97%
 (ceiling 95%)`, `limited until ...`). Do not round a closed account up to "almost available".
 
 ## Starting sessions
@@ -44,6 +45,10 @@ juggler run --client <name> --model <model> -- claude -p "<prompt>"
   `JUGGLER_ACCOUNT` inside the command, as `examples/fleet-loop.sh` does.
 - `juggler pick --client <name> --shell` prints the same decision as environment assignments, for
   scripts that start Claude Code themselves.
+- A model picks its provider: `--model gpt-6.3-astra` routes to a Codex account and
+  `--model gemini-4-neon-high` to an agy account. `--provider` chooses one explicitly, for example
+  `--provider agy --model claude-opus-5-5-high`. Without a command after `--`, juggler starts that
+  provider's CLI and passes it the model.
 
 ## After a session hits a limit
 

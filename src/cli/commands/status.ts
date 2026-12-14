@@ -45,7 +45,8 @@ const refresh = Effect.fnUntraced(function* (config: JugglerConfig) {
   yield* Console.error(`juggler: probing ${plural(accounts.length, "account")}`)
   const readings = yield* Effect.forEach(
     accounts,
-    (account) => Effect.map(usage.probe(account), (reading) => [account.name, reading] as const),
+    (account) =>
+      Effect.map(usage.probe(account, config.commands), (reading) => [account.name, reading] as const),
     { concurrency: "unbounded" },
   )
   for (const [name, reading] of readings) yield* store.appendSample(name, reading)
@@ -120,20 +121,35 @@ const sessionsLine = (sessions: ReadonlyArray<SessionSummary>): string =>
 
 const renderStatus = (report: StatusReport): string => {
   const now = report.at
-  const families = [
-    ...new Set(report.accounts.flatMap((a: AccountReport) => Object.keys(a.models))),
-  ].toSorted()
+  const keys = (windows: (a: AccountReport) => object) =>
+    [...new Set(report.accounts.flatMap((a) => Object.keys(windows(a))))].toSorted()
+  const families = keys((a) => a.models)
+  const sessionFamilies = keys((a) => a.sessions)
+  const providers = report.accounts.some((a) => a.provider !== "claude")
   const rows = report.accounts.map((a) => [
     a.name,
+    ...(providers ? [a.provider] : []),
     a.open ? pct(a.share) : "-",
     windowCell(a.session, now),
     windowCell(a.weekly, now),
     ...families.map((family) => windowCell(a.models[family], now)),
+    ...sessionFamilies.map((family) => windowCell(a.sessions[family], now)),
     leftCell(a.tokenExpiresAt, now),
     leftCell(a.signInExpiresAt, now),
     a.why,
   ])
-  const head = ["account", "share", "5h", "week", ...families, "token", "sign-in", "state"]
+  const head = [
+    "account",
+    ...(providers ? ["provider"] : []),
+    "share",
+    "5h",
+    "week",
+    ...families,
+    ...sessionFamilies.map((family) => `${family} 5h`),
+    "token",
+    "sign-in",
+    "state",
+  ]
   const footer = table([
     ["daemon", daemonLine(report.daemonAgeSeconds)],
     ["24h", sessionsLine(report.sessions)],
@@ -161,8 +177,8 @@ export const status = Command.make(
   Command.withShortDescription("Every account's usage, state and share"),
   Command.withDescription(
     "Every account's 5-hour, weekly and model windows (percent used, time to reset), whether it " +
-      "takes new sessions and why, its share, token and sign-in time left, the daemon's last probe " +
-      "and the last 24 hours of juggler run sessions.",
+      "takes new sessions and why, its share of its provider's sessions, a Claude login's token and " +
+      "sign-in time left, the daemon's last probe and the last 24 hours of juggler run sessions.",
   ),
   Command.provide(Layers.routing),
 )

@@ -1,6 +1,6 @@
 # juggler
 
-juggler routes Claude Code sessions across several Claude subscriptions by live usage: a CLI, a background daemon, an MCP server, a Claude Code skill and plugin, all in one TypeScript package built on Effect 4.
+juggler routes coding-agent sessions (Claude Code, Codex, Antigravity) across several subscriptions by live usage: a CLI, a background daemon, an MCP server, a Claude Code skill and a status line, all in one TypeScript package built on Effect 4.
 
 Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing behaviour. It is the source of truth for routing rules, file layout and service boundaries.
 
@@ -9,7 +9,7 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing behaviour. It 
 Bare directory names such as `routing/` are under `src/`.
 
 - **Routing decisions** (`routing/`) are pure. Change the rules and the Routing section of `docs/ARCHITECTURE.md` together, with table tests.
-- **The usage endpoint** is undocumented. Keep its parsing defensive and keep `test/fixtures/` true to what it actually returns.
+- **The usage sources** (the Claude endpoint, `codex app-server`, `agy usage --json`) are undocumented or experimental. Keep their parsing defensive and keep `test/fixtures/` true to what they return.
 - **The config file**: a new key needs the schema, the renderer, `docs/configuration.md` and a round-trip test.
 - **Daemon, keepalive and markers** (`services/`): time-based behaviour is tested with `TestClock`, never with real sleeps.
 - **CLI commands and output** (`cli/`): stdout is data, stderr is progress and notices; `--json` output is a versioned envelope that must not break.

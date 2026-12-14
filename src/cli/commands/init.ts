@@ -4,10 +4,12 @@ import { Account, Ceilings, DEFAULT_DIR, isAccountName } from "#domain/Domain.ts
 import { ConfigError } from "#domain/Errors.ts"
 import * as Layers from "#cli/Layers.ts"
 import { tilde } from "#domain/Format.ts"
+import { type Provider, providers } from "#domain/Provider.ts"
 import { jsonFlag, plural, printJson, table } from "#cli/Output.ts"
 import { ConfigStore } from "#services/ConfigStore.ts"
 import { Credentials } from "#services/Credentials.ts"
 import { Paths } from "#services/Paths.ts"
+import { accountDir } from "#services/ConfigFile.ts"
 
 const ACCOUNTS_DIR = ".claude-accounts"
 
@@ -16,6 +18,7 @@ const Initialised = Schema.Struct({ path: Schema.String, accounts: Schema.Array(
 interface Candidate {
   readonly name: string
   readonly dir: string
+  readonly provider: Provider
 }
 
 const toName = (raw: string) =>
@@ -26,12 +29,12 @@ const toName = (raw: string) =>
 
 const unique = (candidates: ReadonlyArray<Candidate>): Array<Candidate> => {
   const taken = new Set<string>()
-  return candidates.flatMap(({ name, dir }) => {
+  return candidates.flatMap(({ name, dir, provider }) => {
     let label = toName(name)
     for (let n = 2; taken.has(label); n++) label = `${toName(name).slice(0, 29)}-${n}`
     if (!isAccountName(label)) return []
     taken.add(label)
-    return [{ name: label, dir }]
+    return [{ name: label, dir, provider }]
   })
 }
 
@@ -52,14 +55,31 @@ const detect = Effect.gen(function* () {
   const path = yield* Path.Path
   const { home } = yield* Paths
   const credentials = yield* Credentials
-  const prefixed = (yield* subdirectories(home)).flatMap(({ name, dir }) =>
-    name.startsWith(".claude-") && name !== ACCOUNTS_DIR
-      ? [{ name: name.slice(".claude-".length), dir }]
-      : [],
-  )
-  const nested = yield* subdirectories(path.join(home, ACCOUNTS_DIR))
-  const accounts = unique([{ name: "default", dir: DEFAULT_DIR }, ...prefixed, ...nested]).map(
-    ({ name, dir }) => new Account({ name, dir, weight: 1, enabled: true, ceilings: Ceilings.defaults }),
+  const inHome = yield* subdirectories(home)
+  const of = (provider: Provider, defaultName: string): Array<Candidate> => {
+    const { prefix } = providers[provider]
+    return [
+      { name: defaultName, dir: DEFAULT_DIR, provider },
+      ...inHome.flatMap(({ name, dir }) =>
+        name.startsWith(prefix) && name !== ACCOUNTS_DIR
+          ? [{ name: name.slice(prefix.length), dir, provider }]
+          : [],
+      ),
+    ]
+  }
+  const nested = (yield* subdirectories(path.join(home, ACCOUNTS_DIR))).map(({ name, dir }): Candidate => ({
+    name,
+    dir,
+    provider: "claude",
+  }))
+  const accounts = unique([
+    ...of("claude", "default"),
+    ...nested,
+    ...of("codex", "codex"),
+    ...of("agy", "agy"),
+  ]).map(
+    ({ name, dir, provider }) =>
+      new Account({ name, provider, dir, weight: 1, enabled: true, ceilings: Ceilings.defaults }),
   )
   return yield* Effect.filter(accounts, (account) => credentials.exists(account))
 })
@@ -74,6 +94,7 @@ export const init = Command.make(
     json: jsonFlag,
   },
   Effect.fn("cli.init")(function* ({ force, json }) {
+    const path = yield* Path.Path
     const paths = yield* Paths
     const configs = yield* ConfigStore
     const { config, accounts } = yield* configs.locked(
@@ -95,7 +116,7 @@ export const init = Command.make(
     const where = tilde(config.path, paths.home)
     if (accounts.length === 0) {
       return yield* Console.error(
-        `juggler: wrote ${where}; found no Claude Code logins. Add one with juggler account add <name>, ` +
+        `juggler: wrote ${where}; found no logins. Add one with juggler account add <name>, ` +
           "or after signing in to ~/.claude with juggler account add <name> --dir default",
       )
     }
@@ -103,7 +124,8 @@ export const init = Command.make(
       table(
         accounts.map((account) => [
           account.name,
-          account.dir === DEFAULT_DIR ? "~/.claude" : tilde(account.dir, paths.home),
+          account.provider,
+          tilde(accountDir(account, { path, home: paths.home }), paths.home),
         ]),
       ),
     )
@@ -112,8 +134,9 @@ export const init = Command.make(
 ).pipe(
   Command.withShortDescription("Write a config from the logins already on this machine"),
   Command.withDescription(
-    "Write a config with one account for each Claude Code config directory that holds a login: " +
-      "~/.claude, ~/.claude-<name> and ~/.claude-accounts/<name>.",
+    "Write a config with one account for each directory that holds a login: for Claude ~/.claude, " +
+      "~/.claude-<name> and ~/.claude-accounts/<name>; for Codex ~/.codex and ~/.codex-<name>; for agy " +
+      "your home directory and ~/.agy-<name>.",
   ),
   Command.provide(Layers.routing),
 )

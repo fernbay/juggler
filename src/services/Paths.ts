@@ -1,8 +1,10 @@
 import { Config, Context, Effect, FileSystem, Layer, Option, Path } from "effect"
 import { ConfigError, StateError } from "#domain/Errors.ts"
 
+// A session on an agy account runs with HOME set to the account's directory, and JUGGLER_HOME keeps
+// the real one for a juggler started inside it.
 const env = Config.all({
-  home: Config.NonEmptyString("HOME"),
+  home: Config.NonEmptyString("JUGGLER_HOME").pipe(Config.orElse(() => Config.NonEmptyString("HOME"))),
   configFile: Config.option(Config.NonEmptyString("JUGGLER_CONFIG")),
   stateDir: Config.option(Config.NonEmptyString("JUGGLER_STATE_DIR")),
   xdgConfig: Config.option(Config.NonEmptyString("XDG_CONFIG_HOME")),

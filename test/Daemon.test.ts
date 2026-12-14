@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Predicate } from "effect"
 import { TestClock } from "effect/testing"
-import { Marker, ProbeFailed } from "#domain/Domain.ts"
+import { Account, Marker, ProbeFailed, Usage } from "#domain/Domain.ts"
 import { DAY, HOUR, MINUTE } from "#domain/Format.ts"
 import { verdicts } from "#routing/Router.ts"
 import { account, makeConfig, marker, messages, run, setup, usage } from "#test/support/Daemon.ts"
@@ -79,10 +79,13 @@ describe("Daemon.tick", () => {
         assert.strictEqual(state.lastUsage?.["work"]?.at, 0)
         const config = makeConfig([account("work")], null)
         const input = { config, state, markers: [], now: MINUTE, withCredentials: new Set(["work"]) }
-        assert.deepInclude(verdicts(input, null)[0], { open: false, why: "sign-in expired; run /login" })
+        assert.deepInclude(verdicts(input, null, "claude")[0], {
+          open: false,
+          why: "sign-in expired; run /login",
+        })
         assert.include(
           messages(yield* store.events(10)),
-          "usage probe failed (signed_out); no new sessions until the login works again",
+          "usage probe failed (signed_out: sign-in expired); no new sessions until a probe succeeds",
         )
 
         world.respond = (_, now) => usage(now, 40)
@@ -176,6 +179,24 @@ describe("Daemon.tick", () => {
         assert.strictEqual((yield* store.markers).length, 1)
 
         yield* TestClock.setTime(4 * HOUR)
+        yield* daemon.tick
+        assert.strictEqual((yield* store.markers).length, 0)
+      }),
+    ),
+  )
+
+  it.effect("clears an agy marker early on its default family's window, as agy has no week", () =>
+    run(
+      Effect.gen(function* () {
+        const gemini = new Account({ ...account("work"), provider: "agy" })
+        const { daemon, store, world } = yield* setup([gemini])
+        yield* store.setMarker(marker({ setAt: 0, until: 5 * DAY, statedReset: 5 * DAY }))
+        world.respond = (_, now) => new Usage({ ...usage(now, 0, { gemini: 95 }), weekly: null })
+        yield* TestClock.setTime(31 * MINUTE)
+        yield* daemon.tick
+        assert.strictEqual((yield* store.markers).length, 1)
+
+        world.respond = (_, now) => new Usage({ ...usage(now, 0, { gemini: 40 }), weekly: null })
         yield* daemon.tick
         assert.strictEqual((yield* store.markers).length, 0)
       }),

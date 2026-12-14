@@ -1,0 +1,31 @@
+{
+  "ordinaryUsageAllowed": true,
+  "rateLimits": {
+    "limitId": "codex",
+    "limitName": null,
+    "normalModelSlug": null,
+    "primary": { "usedPercent": 37, "windowDurationMins": 300, "resetsAt": 1800003600 },
+    "secondary": { "usedPercent": 62.5, "windowDurationMins": 10080, "resetsAt": 1800172800 },
+    "credits": { "hasCredits": false, "unlimited": false, "balance": "0" },
+    "individualLimit": null,
+    "spendControlReached": false,
+    "planType": "pro",
+    "rateLimitReachedType": null
+  },
+  "rateLimitsByLimitId": {
+    "codex": {
+      "limitId": "codex",
+      "primary": { "usedPercent": 37, "windowDurationMins": 300, "resetsAt": 1800003600 },
+      "secondary": { "usedPercent": 62.5, "windowDurationMins": 10080, "resetsAt": 1800172800 }
+    },
+    "codex_other": {
+      "limitId": "codex_other",
+      "normalModelSlug": "gpt-6.3-astra-mini",
+      "primary": { "usedPercent": 99, "windowDurationMins": 10080, "resetsAt": 1800172800 },
+      "secondary": null
+    }
+  },
+  "rateLimitResetCredits": { "availableCount": 0, "credits": null },
+  "accountId": null,
+  "rateLimitUpsell": null
+}

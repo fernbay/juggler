@@ -3,10 +3,12 @@ import { Argument, Command, Flag } from "effect/cli"
 import { Account, AccountName, DEFAULT_DIR, JugglerConfig } from "#domain/Domain.ts"
 import * as Layers from "#cli/Layers.ts"
 import { tilde } from "#domain/Format.ts"
+import { Provider, providers } from "#domain/Provider.ts"
 import { jsonFlag, loginStep, printJson, table, UsageError } from "#cli/Output.ts"
 import { ConfigStore } from "#services/ConfigStore.ts"
 import { Credentials } from "#services/Credentials.ts"
 import { Paths } from "#services/Paths.ts"
+import { defaultHome } from "#services/ConfigFile.ts"
 
 const SHARED_FILES = ["CLAUDE.md", "settings.json", "agents", "commands", "skills", "plugins"] as const
 const SHARED_DIRS: ReadonlySet<string> = new Set(["agents", "commands", "skills", "plugins"])
@@ -85,15 +87,19 @@ const add = Command.make(
   "add",
   {
     name: nameArg,
+    provider: Flag.Literals("provider", Provider.literals).pipe(
+      Flag.withDescription("claude, codex or agy"),
+      Flag.withDefault("claude"),
+    ),
     dir: Flag.String("dir").pipe(
       Flag.withDescription(
-        'Config directory for the account (default ~/.claude-<name>); "default" adds the login in ~/.claude',
+        'The account\'s directory (default ~/.claude-<name>, ~/.codex-<name> or ~/.agy-<name>); "default" adds the login the CLI uses without one',
       ),
       Flag.optional,
     ),
     share: Flag.String("share").pipe(
       Flag.withDescription(
-        `Comma-separated files to link from ~/.claude (default ${SHARED_FILES.join(",")})`,
+        `Comma-separated files to link from ~/.claude into a claude account (default ${SHARED_FILES.join(",")})`,
       ),
       Flag.optional,
     ),
@@ -104,24 +110,30 @@ const add = Command.make(
     const path = yield* Path.Path
     const paths = yield* Paths
     const configs = yield* ConfigStore
+    const { provider } = input
+    if (provider !== "claude" && Option.isSome(input.share)) {
+      return yield* new UsageError({
+        message: "--share links Claude Code files; leave it out for codex and agy",
+      })
+    }
     const shared = yield* parseShare(input.share)
+    const home = defaultHome(provider, { path, home: paths.home })
 
     const resolved = Option.match(input.dir, {
-      onNone: () => path.join(paths.home, `.claude-${input.name}`),
+      onNone: () => path.join(paths.home, `${providers[provider].prefix}${input.name}`),
       onSome: (raw) =>
         raw === DEFAULT_DIR
           ? DEFAULT_DIR
           : path.resolve(raw.startsWith("~/") ? path.join(paths.home, raw.slice(2)) : raw),
     })
     // A link to a directory shares its login, so directories are compared by what they resolve to.
-    const realOf = (candidate: string) =>
-      fs
-        .realPath(candidate === DEFAULT_DIR ? paths.claudeHome : candidate)
-        .pipe(Effect.orElseSucceed(() => (candidate === DEFAULT_DIR ? paths.claudeHome : candidate)))
+    const realOf = (candidate: string) => {
+      const target = candidate === DEFAULT_DIR ? home : candidate
+      return fs.realPath(target).pipe(Effect.orElseSucceed(() => target))
+    }
     const real = yield* realOf(resolved)
     const dir = real === (yield* realOf(DEFAULT_DIR)) ? DEFAULT_DIR : resolved
-    const shown = (candidate: string) =>
-      candidate === DEFAULT_DIR ? "~/.claude" : tilde(candidate, paths.home)
+    const shown = (candidate: string) => tilde(candidate === DEFAULT_DIR ? home : candidate, paths.home)
 
     const { account, linked } = yield* configs.locked(
       Effect.gen(function* () {
@@ -129,8 +141,9 @@ const add = Command.make(
         if (config.accounts.some((existing) => existing.name === input.name)) {
           return yield* new UsageError({ message: `an account named ${input.name} already exists` })
         }
-        const owner = yield* Effect.findFirst(config.accounts, (existing) =>
-          Effect.map(realOf(existing.dir), (existingReal) => existingReal === real),
+        const owner = yield* Effect.findFirst(
+          config.accounts.filter((existing) => existing.provider === provider),
+          (existing) => Effect.map(realOf(existing.dir), (existingReal) => existingReal === real),
         )
         if (Option.isSome(owner)) {
           return yield* new UsageError({
@@ -149,10 +162,11 @@ const add = Command.make(
                     `juggler: other users can open ${shown(dir)}; chmod 700 it to keep the login private`,
                   )
                 }
-                return yield* linkShared(paths.claudeHome, dir, shared)
+                return provider === "claude" ? yield* linkShared(paths.claudeHome, dir, shared) : []
               })
         const added = new Account({
           name: input.name,
+          provider,
           dir,
           weight: 1,
           enabled: true,
@@ -163,10 +177,10 @@ const add = Command.make(
       }),
     )
 
-    const login = loginStep(dir === DEFAULT_DIR ? null : dir)
+    const login = loginStep(account)
     if (input.json) return yield* printJson(Added, { account, linked, login })
     const lines = [`added ${account.name}  ${shown(dir)}`]
-    if (dir !== DEFAULT_DIR) {
+    if (dir !== DEFAULT_DIR && provider === "claude") {
       lines.push(
         linked.length === 0 ? "linked nothing from ~/.claude" : `linked ${linked.join(", ")} from ~/.claude`,
       )
@@ -176,12 +190,16 @@ const add = Command.make(
 ).pipe(
   Command.withShortDescription("Create an account directory and print its sign-in step"),
   Command.withDescription(
-    "Create a Claude Code config directory for another subscription, link your shared Claude Code " +
-      "files into it from ~/.claude, add it to the config and print the sign-in step. With --dir " +
-      "default it adds the login in ~/.claude itself.",
+    "Create a directory for another subscription, add it to the config and print the sign-in step. " +
+      "For Claude it links your shared Claude Code files into it from ~/.claude. With --dir default it " +
+      "adds the login the CLI uses on its own: ~/.claude, ~/.codex, or for agy your home directory.",
   ),
   Command.withExamples([
     { command: "juggler account add personal", description: "Uses ~/.claude-personal" },
+    {
+      command: "juggler account add chatgpt --provider codex --dir default",
+      description: "The login in ~/.codex",
+    },
     { command: "juggler account add team --dir ~/accounts/team --share CLAUDE.md,skills" },
     { command: "juggler account add main --dir default", description: "Adds the login in ~/.claude" },
   ]),
@@ -191,6 +209,7 @@ const list = Command.make(
   "list",
   { json: jsonFlag },
   Effect.fn("cli.account.list")(function* ({ json }) {
+    const path = yield* Path.Path
     const { home } = yield* Paths
     const credentials = yield* Credentials
     const config = yield* (yield* ConfigStore).load
@@ -202,10 +221,13 @@ const list = Command.make(
       return yield* Console.error("juggler: no accounts; add one with juggler account add <name>")
     yield* Console.log(
       table([
-        ["account", "dir", "weight", "login", ""],
+        ["account", "provider", "dir", "weight", "login", ""],
         ...rows.map((row) => [
           row.name,
-          row.dir === DEFAULT_DIR ? "default (~/.claude)" : tilde(row.dir, home),
+          row.provider,
+          row.dir === DEFAULT_DIR
+            ? `default (${tilde(defaultHome(row.provider, { path, home }), home)})`
+            : tilde(row.dir, home),
           String(row.weight),
           row.login ? "yes" : "no",
           row.enabled ? "" : "disabled",
@@ -249,7 +271,7 @@ const remove = Command.make(
 
 export const account = Command.make("account").pipe(
   Command.withShortDescription("Add, list or remove accounts"),
-  Command.withDescription("Add, list or remove the Claude subscriptions juggler routes between."),
+  Command.withDescription("Add, list or remove the subscriptions juggler routes between."),
   Command.withSubcommands([add, list, remove]),
   Command.provide(Layers.routing),
 )
