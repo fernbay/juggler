@@ -1,7 +1,7 @@
 # Set up juggler
 
 These are instructions for Claude Code. A user who wants juggler set up opens a Claude Code session
-and says: "Read https://raw.githubusercontent.com/rollhome/juggler/main/SETUP.md and set up juggler
+and says: "Read https://raw.githubusercontent.com/fernbay/juggler/main/SETUP.md and set up juggler
 for me." Claude, follow the steps below in order. Run
 each step's verification command and read its output before you move on. If a verification fails,
 stop, tell the user what failed and what you think the cause is, and fix it before continuing.
@@ -60,14 +60,14 @@ their global prefix is not writable and offer the standalone binary instead.
 target=linux-x64   # the value you mapped
 mkdir -p ~/.local/bin
 cd "$(mktemp -d)"
-curl -fsSLO "https://github.com/rollhome/juggler/releases/latest/download/juggler-$target"
-curl -fsSLO "https://github.com/rollhome/juggler/releases/latest/download/SHA256SUMS"
+curl -fsSLO "https://github.com/fernbay/juggler/releases/latest/download/juggler-$target"
+curl -fsSLO "https://github.com/fernbay/juggler/releases/latest/download/SHA256SUMS"
 grep " juggler-$target\$" SHA256SUMS | sha256sum -c -   # on macOS: shasum -a 256 -c -
 install -m 0755 "juggler-$target" ~/.local/bin/juggler
 ```
 
 The checksum line must print `OK`; if it does not, delete the download and stop. With the GitHub
-CLI, `gh attestation verify "juggler-$target" --repo rollhome/juggler` also checks that the binary
+CLI, `gh attestation verify "juggler-$target" --repo fernbay/juggler` also checks that the binary
 was built by this repository's release workflow. If `~/.local/bin` is not on `PATH`, tell the user
 how to add it for their shell.
 
@@ -271,7 +271,7 @@ Finish by telling the user, in a few lines:
 - that `juggler run` starts Claude Code on the best account, and
   `juggler run --model <model> -- claude -p "<prompt>"` does the same for a headless session;
 - that ceilings, pins and a fallback model are set in the config file, documented at
-  https://github.com/rollhome/juggler/blob/main/docs/configuration.md (the config file's first line
+  https://github.com/fernbay/juggler/blob/main/docs/configuration.md (the config file's first line
   links the page for the installed version);
 - that after updating juggler, `juggler service install` restarts the daemon on the new version;
 - that the usage endpoint juggler reads is undocumented and may change, and that juggler is not

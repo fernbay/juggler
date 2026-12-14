@@ -16,13 +16,13 @@
     "rate-limits",
     "usage"
   ],
-  "homepage": "https://github.com/rollhome/juggler#readme",
-  "bugs": "https://github.com/rollhome/juggler/issues",
+  "homepage": "https://github.com/fernbay/juggler#readme",
+  "bugs": "https://github.com/fernbay/juggler/issues",
   "license": "MIT",
   "author": "Rollhome AS",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/rollhome/juggler.git"
+    "url": "git+https://github.com/fernbay/juggler.git"
   },
   "bin": {
     "juggler": "dist/juggler.js"
