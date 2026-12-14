@@ -2,17 +2,44 @@
 
 Every time a session starts (`juggler run`, `juggler pick`, or the `juggler_pick` MCP tool),
 juggler looks at the latest reading of every account and decides which one the session should
-use. This page explains that decision in plain terms. The exact rules, in the order the code
-applies them, are in [ARCHITECTURE.md](ARCHITECTURE.md#routing); every
-setting named here is described in [configuration.md](configuration.md).
+use. The exact rules, in the order the code applies them, are in
+[ARCHITECTURE.md](ARCHITECTURE.md#routing); every setting named here is described in
+[configuration.md](configuration.md).
+
+## Providers
+
+Every account belongs to one provider: `claude` (Claude Code), `codex` (Codex on a ChatGPT plan) or
+`agy` (Antigravity). A session goes to an account of one provider, chosen in this order:
+
+1. `--provider`, when given.
+2. For `juggler run`, the command after `--` when it is one of the `[commands]`, so
+   `juggler run -- codex exec "..."` routes to a Codex account. With a different `--provider` it is
+   refused.
+3. The provider of the `--model` family: `gpt` goes to `codex`, `gemini` to `agy`, and `opus`,
+   `sonnet`, `haiku` and `fable` to `claude`.
+4. `claude`.
+
+`juggler run --model gpt-6.3-astra` starts Codex, and `juggler run` with no options starts Claude
+Code. Antigravity also serves Claude models: `--provider agy --model claude-opus-5-5-high` sends
+one there. Any other provider refuses a model it does not run: `--provider claude --model
+gpt-6.3-astra` gives `gpt-6.3-astra does not run in Claude Code`.
+
+Shares are worked out among one provider's accounts, and a `fallback_model` is used only when it
+belongs to the same provider as the request.
 
 ## What an account reports
 
-Each Claude subscription has usage windows, reported as a percentage used and a reset time:
+Each subscription has usage windows, reported as a percentage used and a reset time:
 
 - the **5-hour window** (the session limit);
 - the **weekly window** across all models;
 - for some plans, a **weekly window per model family**, for example one for Opus.
+
+Codex reports a 5-hour and a weekly window for the whole plan; a plan that has only one of them
+reports only that one. Antigravity puts models in groups, and each group has its own weekly and
+5-hour window: Gemini models in one, Claude and GPT models in another. juggler keeps those windows
+per family, so a session for `gemini-4-neon-high` is judged by the Gemini group only. A session for
+agy that names no model is judged as `gemini`.
 
 The daemon reads these every `daemon.interval` seconds (three minutes by default). A request with
 `--model claude-opus-5-5`, `--model opus` or `--model "Claude Opus 4"` is about the `opus` family;
@@ -32,7 +59,7 @@ Every model alias Claude Code accepts routes as the family whose limits it spend
 | `opusplan`, `opusplan[1m]` | `opus`   | runs Opus in plan mode, then Sonnet; Opus is the scarcer |
 | `default`                  | `opus`   | the default model of every Claude subscription plan      |
 
-So `[models.opus] deny = true` also refuses `opusplan`, `best` and `default`, and the Opus window's
+`[models.opus] deny = true` also refuses `opusplan`, `best` and `default`, and the Opus window's
 ceiling applies to them. An organisation can set a different default model; when it does, pass
 the model itself instead of `default`.
 
@@ -89,17 +116,19 @@ one hour, and a reset less than 15 minutes away counts as 15 minutes.
 You choose ceilings in `[limits]`, or per account. An account that is **closed** gets no new
 sessions until the reason goes away. It is closed when:
 
-| Reason                                                 | Shown as                           |
-| ------------------------------------------------------ | ---------------------------------- |
-| it is disabled in the config                           | `disabled`                         |
-| it has no login juggler can read                       | `no credentials`                   |
-| its stored login does not decode or cannot be read     | `login unreadable`                 |
-| its sign-in expired, or the endpoint refused the login | `sign-in expired; run /login`      |
-| a marker says it is limited (see below)                | `limited until <time>: <reason>`   |
-| the account reports itself locked                      | `locked`                           |
-| the 5-hour window is at `max_session_pct`, reset ahead | `5-hour at 96% (ceiling 95%)`      |
-| the week is at `max_weekly_pct`                        | `weekly at 100% (ceiling 100%)`    |
-| the requested family's window is at its ceiling        | `opus weekly at 95% (ceiling 95%)` |
+| Reason                                                 | Shown as                             |
+| ------------------------------------------------------ | ------------------------------------ |
+| it is disabled in the config                           | `disabled`                           |
+| it has no login juggler can read                       | `no credentials`                     |
+| its provider's command cannot start                    | `could not start codex`              |
+| its stored login does not decode or cannot be read     | `login unreadable`                   |
+| its sign-in expired, or the endpoint refused the login | `sign-in expired; run /login`        |
+| a marker says it is limited (see below)                | `limited until <time>: <reason>`     |
+| the account reports itself locked                      | `locked`                             |
+| the 5-hour window is at `max_session_pct`, reset ahead | `5-hour at 96% (ceiling 95%)`        |
+| an agy group's 5-hour window is at `max_session_pct`   | `gemini 5-hour at 96% (ceiling 95%)` |
+| the week is at `max_weekly_pct`                        | `weekly at 100% (ceiling 100%)`      |
+| the requested family's window is at its ceiling        | `opus weekly at 95% (ceiling 95%)`   |
 
 A family's ceiling is `[models.<family>] max_pct` when set, otherwise `max_model_pct`.
 

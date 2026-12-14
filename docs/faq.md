@@ -37,9 +37,16 @@ worked examples. If you prefer to fill one plan before the next, use `strategy =
 Lower `max_weekly_pct` for that account, for example to 80. juggler then treats 80% as full.
 
 **Does it work with API keys?**
-It routes between Claude Code logins that use a Claude subscription and report usage windows. API
-keys are billed per token and have no weekly window to balance; `juggler run` removes
-`ANTHROPIC_API_KEY` from the session so the account's login is used.
+It routes between subscription logins that report usage windows: Claude plans in Claude Code,
+ChatGPT plans in Codex and Google plans in agy. API keys are billed per token and have no weekly
+window to balance; `juggler run` removes `ANTHROPIC_API_KEY` from a Claude Code session so the
+account's login is used.
+
+**How do I add a second Codex or agy subscription?**
+`juggler account add <name> --provider codex` creates `~/.codex-<name>` and prints
+`CODEX_HOME=~/.codex-<name> codex login` to sign in with. agy keeps its login under the home
+directory, so `--provider agy` creates `~/.agy-<name>` as a second home, and sessions on that
+account run with `HOME` set to it. Use `--dir default` for the login each CLI uses on its own.
 
 **What do the exit codes mean?**
 0 success, 1 an error (with one sentence saying what), 2 a usage error, 3 no account is open.
@@ -93,17 +100,16 @@ Shortly before that happens, the daemon starts a one-line session (`Reply OK.`, 
 on that account, which makes Claude Code refresh the token. It counts against that account like
 any small session. Turn it off with `[keepalive] enabled = false`.
 
-**The usage endpoint is undocumented. What happens when it changes?**
-Probes start failing, accounts show as unknown, and juggler routes on shares set by your weights
-plus your markers. `juggler doctor` reports the failure. Ceilings mean nothing until juggler is
+**The usage sources are undocumented or experimental. What happens when one changes?**
+Probes start failing, that provider's accounts show as unknown, and juggler routes on shares set by
+your weights plus your markers. `juggler doctor` reports the failure. Ceilings mean nothing until juggler is
 updated to the new format; please open an issue with the (token-free) error.
 
 **Is this allowed?**
 juggler does not raise a limit, share a login or carry anyone else's traffic. Every session runs
 under one of your own logins and counts against that account. Use it only with subscriptions you
-own, and within [Anthropic's terms](https://www.anthropic.com/legal) for them; whether those terms
-fit your use is for you to check. juggler is unofficial and not affiliated with or endorsed by
-Anthropic.
+own, and within the provider's terms for them; whether those terms fit your use is for you to
+check. juggler is unofficial and not affiliated with or endorsed by Anthropic, OpenAI or Google.
 
 ## Removing it
 
@@ -116,4 +122,4 @@ rm -r ~/.config/juggler ~/.local/state/juggler
 ```
 
 Account directories you created with `juggler account add` are ordinary Claude Code config
-directories; delete them yourself if you no longer want those logins.
+directories, Codex homes or agy homes; delete them yourself if you no longer want those logins.

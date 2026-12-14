@@ -28,12 +28,20 @@ files or the clock itself.
 
 ```ts
 export interface RouteRequest {
-  readonly client: string | null   // a stable caller name; null = an anonymous session
-  readonly model: string | null    // requested model id or alias; null = caller does not care
+  readonly client: string | null      // a stable caller name; null = an anonymous session
+  readonly model: string | null       // requested model id or alias; null = caller does not care
+  readonly provider?: Provider | null // null = the provider of the model's family, else claude
 }
-export const verdicts: (input: RouteInput, family: string | null) => ReadonlyArray<Verdict>
+export const verdicts: (input: RouteInput, family: string | null, provider: Provider) => ReadonlyArray<Verdict>
 export const resolve: (input: RouteInput, request: RouteRequest) => Result.Result<Decision, NoRoute>
 ```
+
+**Providers.** An account's `provider` is `claude`, `codex` or `agy`. `resolve` considers only the
+accounts of one provider: `request.provider`, else the provider of the model's family (`gpt` ->
+`codex`, `gemini` -> `agy`, every other family -> `claude`), else `claude`. A model whose family
+belongs to another provider is refused (`gpt-6 does not run in Claude Code`), except on agy, which
+runs models of every provider. An agy account judges a request that names no model by the `gemini`
+family. `statusOf` computes shares within each provider.
 
 `RouteInput` is `{ config, state, markers, withCredentials, now }`, with `now` in epoch milliseconds.
 
@@ -46,7 +54,8 @@ passes the set of accounts with credentials in `RouteInput.withCredentials`):
    closes an account even when its reading is missing or stale.
 2. A `ProbeFailed` reading with reason `signed_out`: closed, why = `sign-in expired; run /login`.
    Reason `no_credentials` (a login that exists but is malformed, unreadable or a Keychain error):
-   closed, why = `login unreadable`. Both reopen with the next successful probe: after `/login`, the
+   closed, why = `login unreadable`. Reason `unavailable` (the provider's command could not
+   start): closed, why = its detail, `could not start <command>`. Both reopen with the next successful probe: after `/login`, the
    daemon's next tick, or at once with `juggler status --refresh`.
 3. No reading, another `ProbeFailed` reading (`network`, `http_error`, `bad_response`, or an
    `unauthorized` token that a session can still refresh), or a reading older than `staleAfter`
@@ -58,12 +67,13 @@ passes the set of accounts with credentials in `RouteInput.withCredentials`):
    reading <age> ago)`. Usage only rises until a reset. A stale `locked`, or a full window without a
    reset, stays unknown.
 4. `locked`: closed.
-5. 5-hour `session.pct >= ceilings.session` while its reset is in the future: closed.
+5. 5-hour `session.pct >= ceilings.session`, or the family's own 5-hour window
+   `usage.sessions[family]` (agy) at that ceiling, while its reset is in the future: closed.
 6. Weekly: `weekly.pct >= ceilings.weekly`: closed; else `rate = (ceilings.weekly - weekly.pct) / hoursToReset(weekly)`.
    Without a weekly window `rate = 1`.
 7. Model family with a window in `usage.models[family]`: the ceiling is `models[family].maxPct`
    if set, else `ceilings.model`. At or above it: closed; else `rate = min(rate, (ceiling - pct) / hoursToReset)`.
-8. `session.pct >= ceilings.slowSession`: `rate *= 0.5`.
+8. Either 5-hour window at `ceilings.slowSession` or above: `rate *= 0.5`.
 9. `weight = rate * account.weight`.
 
 `hoursToReset(w)` is `max((w.resetsAt ?? now + 1h) - now, 15 min)` in hours.
@@ -80,13 +90,15 @@ passes the set of accounts with credentials in `RouteInput.withCredentials`):
 **Models.** `familyOf(model)` lower-cases, drops a leading `claude`, and takes the first run of
 letters (`claude-opus-5-5` -> `opus`, `Haiku` -> `haiku`, `claude-3-5-sonnet-x` -> `sonnet`), then maps
 the Claude Code aliases `best`, `opusplan` and `default` to `opus`. A requested model whose family is
-none of `opus`, `sonnet`, `haiku`, `fable` or a `config.models` key, or that has no family, is refused
-like a denied one, so no deny rule or model ceiling is ever skipped. If the family is refused, or no
-account is open for it, and `fallbackModel` is set (and its family differs), the router resolves the
-fallback instead and sets `fellBack`. Otherwise it returns `NoRoute` with
+none of `opus`, `sonnet`, `haiku`, `fable`, `gpt`, `gemini` or a `config.models` key, or that has no
+family, is refused like a denied one, so no deny rule or model ceiling is ever skipped. If the family
+is refused, or no account is open for it, and `fallbackModel` is set (its family differs and its
+provider is the request's), the router resolves the fallback instead and sets `fellBack`. Otherwise it returns `NoRoute` with
 every account's verdict, so the caller can say exactly why.
 
 ## Usage readings
+
+### Claude
 
 `GET https://api.anthropic.com/api/oauth/usage` with `Authorization: Bearer <token>`,
 `anthropic-beta: oauth-2025-04-20` and `User-Agent: juggler/<version>`. juggler never presents
@@ -102,13 +114,51 @@ Response, as observed (undocumented; parse defensively with Schema, unknown fiel
   `utilization` and `resets_at`, and `seven_day_opus` / `seven_day_sonnet` as model windows.
   Any of these objects with a non-null `locked_reason` sets `locked`.
 
-Failures map to `ProbeFailed`: credentials that cannot be read `no_credentials`; a sign-in
+### Codex
+
+`<commands.codex> app-server`, with `CODEX_HOME` set to the account's directory (removed for the
+default account), speaks JSON-RPC over stdio. juggler writes `initialize`, `initialized` and
+`account/rateLimits/read` at once and keeps stdin open: the server drops requests still queued
+when stdin closes. The first reply with id 2 is the reading; the process is stopped once it
+arrives, or after 30 s (`network`). The read asks the backend for the plan's windows and starts no
+turn, so it spends no quota.
+
+- `rateLimits.primary` and `secondary`: `{ usedPercent, windowDurationMins, resetsAt }` with
+  `resetsAt` in epoch seconds. A window of one day or less is the 5-hour window, a longer one the
+  weekly window; without a duration, primary is 5-hour and secondary weekly.
+- `rateLimitsByLimitId` meters single models whose ids share the `gpt` family; it is not read.
+- `ordinaryUsageAllowed = false` while every window is under 100% sets `locked`.
+- An error reply that mentions authentication is `signed_out`; any other error is `http_error`
+  (detail `codex error <code>`).
+
+### Antigravity
+
+`<commands.agy> usage --json`, with `HOME` set to the account's directory (inherited for the
+default account), timeout 30 s. `command.data.groups[]` holds `{ name, description, buckets[] }`, each bucket
+`{ window: "weekly" | "5h", remaining_fraction, reset_time }`. A group's families are the known
+families of the models its description lists (`Models within this group: Gemini 4 Neon, ...`) and
+of its name. Its weekly bucket goes to `usage.models[family]` and its 5-hour bucket to
+`usage.sessions[family]`, with `pct = (1 - remaining_fraction) * 100`; a missing fraction counts as
+0, the protobuf default it would be omitted for, and a family in two groups keeps the fuller window.
+`session` and `weekly` stay null. When nobody is signed in agy prints a sentence about signing in on
+stderr and exits with 1: `signed_out`. A child of either probe that ignores SIGTERM is killed 2 s
+later.
+
+### Failures
+
+A provider command that cannot start is `unavailable`, detail `could not start <command>`, and
+closes the account like a dead login. For Claude, failures map to `ProbeFailed` as follows: credentials that cannot be read `no_credentials`; a sign-in
 (refresh token) that has expired while the access token has too `signed_out`, without a request;
 HTTP 401/403 `unauthorized` when the access token has expired and its sign-in has not (a session
 refreshes it), otherwise `signed_out`; other HTTP `http_error` (detail `http <status>`), transport
 `network`, undecodable body `bad_response`.
 
 ## Credentials
+
+An account has a login when its login file is a non-empty file: `.credentials.json` in a Claude
+config directory, `auth.json` in a Codex home, `.gemini/antigravity-cli/antigravity-oauth-token`
+in an agy home. juggler reads only Claude logins; Codex and agy read their own when juggler runs
+them.
 
 `<account home>/.credentials.json` -> `claudeAiOauth.{accessToken, expiresAt, refreshTokenExpiresAt,
 subscriptionType}` (expiries are epoch milliseconds). The token is wrapped in `Redacted` at once
@@ -165,7 +215,7 @@ its pid in the same boot, a new daemon reports that one is running until that pr
    are younger than `staleAfter` (the first failure after a success logs one event). A
    `signed_out` or `no_credentials` failure replaces it at once, so routing closes the account. The failure that replaces
    it moves the good reading to `lastUsage`; the next good reading removes it from there.
-2. **Keepalive** (when enabled), after the probe so that a 401 from this tick counts: if the access token expires within 10 minutes, or the last
+2. **Keepalive** (when enabled, Claude accounts only), after the probe so that a 401 from this tick counts: if the access token expires within 10 minutes, or the last
    reading was `unauthorized`, and no attempt was made in the last 10 minutes, spawn
    `<claude> -p --model <keepalive.model> "Reply OK."` with the account's environment, in
    `<stateDir>/keepalive` (created 0700 before each start, never removed, so a session started by
@@ -186,22 +236,30 @@ event, and repeats `tick` on `Schedule.spaced(interval)`, logging and surviving 
 
 ## Launcher
 
-`juggler run [--client <name>] [--model <model>] [--wait] [-- command...]` (default command
-`claude`):
+`juggler run [--client <name>] [--model <model>] [--provider <provider>] [--wait] [-- command...]`
+(default command `commands.<provider>`, followed by `--model <model>` for codex and agy when a model
+was resolved):
 
-- the model is `--model`, else a non-empty `ANTHROPIC_MODEL` from the environment (with a notice on
-  stderr; `pick` does the same), else none. A `--model` inside the command is not seen by routing,
-  so `run` prints a notice when the command has one;
+- a command whose file name is that of one of `[commands]` sets the provider when `--provider` is
+  absent, and is refused when `--provider` names another one, because the CLI would otherwise run
+  on its own default login;
+- the model is `--model`; for a Claude request without one, a non-empty `ANTHROPIC_MODEL` from the
+  environment (with a notice on stderr; `pick` does the same), else none. A `--model` inside the
+  command is not seen by routing, so `run` prints a notice when the command has one;
 - resolve; on `NoRoute` exit 3 with the reason, or with `--wait` re-read state every 60 s until
   an account opens;
-- environment: the account's `CLAUDE_CONFIG_DIR` (removed for the default account),
-  `ANTHROPIC_MODEL` when a model was resolved, `JUGGLER_ACCOUNT=<name>`. `ANTHROPIC_API_KEY`,
+- environment: `JUGGLER_ACCOUNT=<name>`; `HOME` set to the real home directory, or for agy to the
+  account's directory; `JUGGLER_HOME` set to the real home for agy, which juggler reads before
+  `HOME`, so a juggler started inside an agy session finds its own config and state; the account's
+  directory in `CLAUDE_CONFIG_DIR` or `CODEX_HOME` (removed for the default account); for Claude,
+  `ANTHROPIC_MODEL` when a model was resolved. `pick --env` and `--shell` print the same without
+  `HOME`, and refuse an agy decision. `ANTHROPIC_API_KEY`,
   `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_UNIX_SOCKET`, `CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR`,
   `CLAUDE_CODE_OAUTH_REFRESH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`,
   `CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR` and `CLAUDE_SECURESTORAGE_CONFIG_DIR` are removed with a
-  one-line notice on stderr, because Claude Code prefers them over the account's login (keepalive
-  sessions and the alert command get the same removal);
-- a provider switch (`CLAUDE_CODE_USE_BEDROCK`, `_FOUNDRY`, `_GATEWAY` or `_VERTEX` set to 1, true,
+  one-line notice on stderr from a Claude session, because Claude Code prefers them over the
+  account's login (keepalive sessions and the alert command get the same removal);
+- for a Claude session, a provider switch (`CLAUDE_CODE_USE_BEDROCK`, `_FOUNDRY`, `_GATEWAY` or `_VERTEX` set to 1, true,
   yes or on) sends the session to a provider no subscription covers, so `run` refuses to start;
 - inherit stdio (interactive sessions work), forward the exit code (128 + the signal number for a
   child killed by a signal), record a `SessionRecord`;
@@ -213,34 +271,34 @@ Every command takes `--json` where it prints data: a stable envelope
 `{ "juggler": 1, "data": ... }`. stdout is data, stderr is progress and notices. Times in `--json`
 output, MCP results and state files are ISO 8601 UTC strings (`2026-11-28T18:08:20.195Z`).
 
-| Command                                                        | Purpose                                                                                                                                                                                                                                                                                          |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `init [--force]`                                               | write a config, detecting `~/.claude` and `~/.claude-*` / `~/.claude-accounts/*` directories that hold a login                                                                                                                                                                                   |
-| `account add <name> [--dir] [--share <files>]`                 | create a config dir, link shared files from `~/.claude` (CLAUDE.md, settings.json, agents, commands, skills, plugins by default; missing directories and settings.json are created there first; dot files are refused), add it, print the login step; `--dir default` adds the `~/.claude` login |
-| `account list`, `account remove <name>`                        |                                                                                                                                                                                                                                                                                                  |
-| `status [--refresh] [--json]`                                  | every account's windows, open/closed and why, share, token and sign-in time left, daemon age, last 24 h of sessions                                                                                                                                                                              |
-| `pick [--client] [--model] [--json\|--env\|--shell]`           | the routing decision; exit 3 when nothing is open                                                                                                                                                                                                                                                |
-| `run [--client] [--model] [--wait] -- <cmd>`                   | launch as the picked account                                                                                                                                                                                                                                                                     |
-| `limited <account> [--model] [--for <dur>] [--message <text>]` | set a marker (a stated reset in the message is honoured)                                                                                                                                                                                                                                         |
-| `classify <log> [--seconds n]`                                 | print `limit <line>`, `config <line>` or `none` for a finished session log                                                                                                                                                                                                                       |
-| `daemon`, `tick`                                               | the loop / one pass                                                                                                                                                                                                                                                                              |
-| `events [--limit\|-n <n>]`                                     | recent events                                                                                                                                                                                                                                                                                    |
-| `doctor`                                                       | check config, every account's login, token and one probe of the endpoint, the daemon, Claude Code                                                                                                                                                                                                |
-| `statusline`                                                   | one line for Claude Code's `statusLine`                                                                                                                                                                                                                                                          |
-| `mcp`                                                          | stdio MCP server                                                                                                                                                                                                                                                                                 |
-| `service install\|uninstall\|status`                           | run the daemon under systemd --user (Linux) or launchd (macOS); install (re)starts it, refuses a package-runner cache path and notes a version-manager Node                                                                                                                                      |
-| `skill install [--dir]`                                        | install the Claude Code skill                                                                                                                                                                                                                                                                    |
+| Command                                                           | Purpose                                                                                                                                                                                                                                                                                                                                                                           |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `init [--force]`                                                  | write a config, detecting the directories that hold a login: `~/.claude`, `~/.claude-*`, `~/.claude-accounts/*`, `~/.codex`, `~/.codex-*`, `~` (agy) and `~/.agy-*`                                                                                                                                                                                                               |
+| `account add <name> [--provider] [--dir] [--share <files>]`       | create the account's directory (`~/.claude-<name>`, `~/.codex-<name>` or `~/.agy-<name>`), for Claude link shared files from `~/.claude` (CLAUDE.md, settings.json, agents, commands, skills, plugins by default; missing directories and settings.json are created there first; dot files are refused), add it, print the login step; `--dir default` adds the `~/.claude` login |
+| `account list`, `account remove <name>`                           |                                                                                                                                                                                                                                                                                                                                                                                   |
+| `status [--refresh] [--json]`                                     | every account's windows, open/closed and why, share, token and sign-in time left, daemon age, last 24 h of sessions                                                                                                                                                                                                                                                               |
+| `pick [--client] [--model] [--provider] [--json\|--env\|--shell]` | the routing decision; exit 3 when nothing is open                                                                                                                                                                                                                                                                                                                                 |
+| `run [--client] [--model] [--provider] [--wait] -- <cmd>`         | launch as the picked account                                                                                                                                                                                                                                                                                                                                                      |
+| `limited <account> [--model] [--for <dur>] [--message <text>]`    | set a marker (a stated reset in the message is honoured)                                                                                                                                                                                                                                                                                                                          |
+| `classify <log> [--seconds n]`                                    | print `limit <line>`, `config <line>` or `none` for a finished session log                                                                                                                                                                                                                                                                                                        |
+| `daemon`, `tick`                                                  | the loop / one pass                                                                                                                                                                                                                                                                                                                                                               |
+| `events [--limit\|-n <n>]`                                        | recent events                                                                                                                                                                                                                                                                                                                                                                     |
+| `doctor`                                                          | check config, every account's login, token and one probe of the endpoint, the daemon, Claude Code                                                                                                                                                                                                                                                                                 |
+| `statusline`                                                      | one line for Claude Code's `statusLine`                                                                                                                                                                                                                                                                                                                                           |
+| `mcp`                                                             | stdio MCP server                                                                                                                                                                                                                                                                                                                                                                  |
+| `service install\|uninstall\|status`                              | run the daemon under systemd --user (Linux) or launchd (macOS); install (re)starts it, refuses a package-runner cache path and notes a version-manager Node                                                                                                                                                                                                                       |
+| `skill install [--dir]`                                           | install the Claude Code skill                                                                                                                                                                                                                                                                                                                                                     |
 
 ## MCP
 
 `effect/ai` `McpServer.layerStdio` with a Toolkit of read-only tools: `juggler_status` (accounts,
 windows, verdicts for a session that names no model, active markers, daemon age; a family marker is
-also named in the account's reason), `juggler_pick` (`{ client?, model? }` -> Decision), `juggler_events`
+also named in the account's reason), `juggler_pick` (`{ client?, model?, provider? }` -> Decision), `juggler_events`
 (`{ limit? }`). No tool changes configuration or starts processes.
 
 ## Statusline
 
-Reads Claude Code's status JSON from stdin (it carries the current session's own
+Shows Claude accounts only. Reads Claude Code's status JSON from stdin (it carries the current session's own
 `rate_limits.five_hour` / `seven_day` percentages), the config and `state.json`; prints one line
 such as `juggler work* 72% wk 12% 5h  personal 37% wk` where `*` marks the account of the current
 session (matched by `CLAUDE_CONFIG_DIR`), which also shows its 5-hour window (from stdin, else the

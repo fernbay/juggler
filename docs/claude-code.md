@@ -2,7 +2,7 @@
 
 juggler works without any of this: `juggler run` starts Claude Code on the chosen account by
 itself. The integrations below let Claude see your usage and start sessions through juggler, and
-put every account's week in the status line.
+put every Claude account's week in the status line.
 
 ## Starting sessions
 
@@ -76,7 +76,8 @@ Add this to `~/.claude/settings.json` (shared by every account `account add` cre
 juggler work* 72% wk 12% 5h  personal 37% wk
 ```
 
-`*` marks the account of the current session, matched by its `CLAUDE_CONFIG_DIR`, which also shows
+It lists Claude accounts only. `*` marks the account of the current session, matched by its
+`CLAUDE_CONFIG_DIR`, which also shows
 its 5-hour window. For that account the percentages come from the status data Claude Code passes
 in; for the others, and for the current one when Claude Code passes none, from the daemon's last
 reading, as long as that window has not reset since. The status line reads two small files (the
