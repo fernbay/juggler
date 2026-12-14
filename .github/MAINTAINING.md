@@ -20,4 +20,19 @@
    npm publish "./fernbay-juggler-$version.tgz"
    ```
 
+   `gh attestation` needs gh 2.49 or later; Ubuntu's packaged gh 2.45 lacks it. Without it, check
+   the tarball against the release's `SHA256SUMS` instead. This proves the file is the one attached
+   to the release, but not which workflow built it:
+
+   ```sh
+   version=X.Y.Z
+   gh release download "v$version" --repo fernbay/juggler \
+     --pattern "fernbay-juggler-$version.tgz" --pattern SHA256SUMS
+   grep " fernbay-juggler-$version.tgz\$" SHA256SUMS | sha256sum -c -
+   npm publish "./fernbay-juggler-$version.tgz"
+   ```
+
+   `SHA256SUMS` lists the tarball from 0.2.2 on. `sha256sum -c` fails on an empty list, so an
+   older release stops at that step.
+
    For a prerelease, add `--tag next` to `npm publish`.

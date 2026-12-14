@@ -7,6 +7,11 @@ the config file or the `--json` envelope; such changes are listed under **Change
 
 ## [Unreleased]
 
+### Changed
+
+- A release's `SHA256SUMS` also lists the npm tarball.
+- Links point to github.com/fernbay/juggler, the repository's new name.
+
 ## [0.2.1] - 2026-12-14
 
 The 0.2.0 release build stopped when no macOS Intel runner picked up one of its jobs, so 0.2.0 was
@@ -75,8 +80,8 @@ Antigravity accounts, `--provider`, and the `[commands]` table. juggler itself i
   directory when the directory has no `.credentials.json`.
 - Standalone binaries for Linux and macOS on x64 and arm64.
 
-[Unreleased]: https://github.com/rollhome/juggler/compare/v0.2.1...HEAD
-[0.2.1]: https://github.com/rollhome/juggler/compare/v0.2.0...v0.2.1
-[0.2.0]: https://github.com/rollhome/juggler/compare/ad4c390...v0.2.0
-[0.1.1]: https://github.com/rollhome/juggler/compare/v0.1.0...ad4c390
-[0.1.0]: https://github.com/rollhome/juggler/releases/tag/v0.1.0
+[Unreleased]: https://github.com/fernbay/juggler/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/fernbay/juggler/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/fernbay/juggler/compare/ad4c390...v0.2.0
+[0.1.1]: https://github.com/fernbay/juggler/compare/v0.1.0...ad4c390
+[0.1.0]: https://github.com/fernbay/juggler/releases/tag/v0.1.0

@@ -66,7 +66,7 @@ means a bad model or command setting, not a limit: fix the command instead of re
 ## Changing configuration
 
 Configuration lives in one TOML file. Its first line links the documentation of every key for the
-installed version (also at https://github.com/rollhome/juggler/blob/main/docs/configuration.md).
+installed version (also at https://github.com/fernbay/juggler/blob/main/docs/configuration.md).
 Show the user the change and ask before editing it, adding or removing accounts, or changing pins
 and ceilings. `juggler account add <name>` prints a sign-in command: give it to the user to run in
 their own terminal. Never sign in for them.

@@ -1,6 +1,6 @@
 # <img src=".github/logo.png" width="36" height="36" align="top" alt=""> juggler
 
-[![CI](https://github.com/rollhome/juggler/actions/workflows/ci.yml/badge.svg)](https://github.com/rollhome/juggler/actions/workflows/ci.yml)
+[![CI](https://github.com/fernbay/juggler/actions/workflows/ci.yml/badge.svg)](https://github.com/fernbay/juggler/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/@fernbay/juggler)](https://www.npmjs.com/package/@fernbay/juggler)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -39,8 +39,8 @@ Without Node, use a standalone binary: `juggler-linux-x64`, `juggler-linux-arm64
 ```sh
 target=linux-x64
 mkdir -p ~/.local/bin
-curl -fsSLO "https://github.com/rollhome/juggler/releases/latest/download/juggler-$target"
-curl -fsSLO "https://github.com/rollhome/juggler/releases/latest/download/SHA256SUMS"
+curl -fsSLO "https://github.com/fernbay/juggler/releases/latest/download/juggler-$target"
+curl -fsSLO "https://github.com/fernbay/juggler/releases/latest/download/SHA256SUMS"
 grep " juggler-$target\$" SHA256SUMS | shasum -a 256 -c -
 install -m 0755 "juggler-$target" ~/.local/bin/juggler
 ```
@@ -71,7 +71,7 @@ For a second Codex or agy subscription, add `--provider codex` or `--provider ag
 
 Or let Claude Code do it: open a session and say
 
-> Read https://raw.githubusercontent.com/rollhome/juggler/main/SETUP.md and set up juggler for me.
+> Read https://raw.githubusercontent.com/fernbay/juggler/main/SETUP.md and set up juggler for me.
 
 [SETUP.md](SETUP.md) is written as instructions for Claude, with a verification step after each
 one. The only thing you do yourself is sign in to each account in your browser.

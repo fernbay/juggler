@@ -145,12 +145,13 @@ jobs:
         with:
           name: binaries
           path: binaries
+      # The tarball joins the binaries in SHA256SUMS, so one attestation covers all five and the
+      # tarball can be checked where gh attestation is not available.
+      - name: Add the npm tarball to SHA256SUMS
+        run: (cd package && sha256sum -- *.tgz) >> binaries/SHA256SUMS
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-checksums: binaries/SHA256SUMS
-      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-path: package/*.tgz
       - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}

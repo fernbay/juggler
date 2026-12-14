@@ -10,7 +10,7 @@ pinned in `package.json`. `vp install` also enables a pre-commit hook that check
 
 ```sh
 curl -fsSL https://vite.plus | bash
-git clone https://github.com/rollhome/juggler
+git clone https://github.com/fernbay/juggler
 cd juggler
 vp install
 ```
