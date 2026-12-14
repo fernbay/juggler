@@ -2,7 +2,15 @@ import { NodeServices } from "@effect/platform-node"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Exit, FileSystem, Layer, Path, type Scope } from "effect"
 import { TestClock } from "effect/testing"
-import { JugglerEvent, Marker, ProbeFailed, SessionRecord, StateFile, Usage } from "#domain/Domain.ts"
+import {
+  JugglerEvent,
+  Marker,
+  ProbeFailed,
+  SessionRecord,
+  StateFile,
+  Usage,
+  UsageWindow,
+} from "#domain/Domain.ts"
 import { Paths } from "#services/Paths.ts"
 import { StateStore } from "#services/StateStore.ts"
 
@@ -30,7 +38,13 @@ const run = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem | Path.Path
   effect.pipe(Effect.provide(NodeServices.layer))
 
 const usage = (at: number) =>
-  new Usage({ at, session: { pct: 10, resetsAt: null }, weekly: null, models: {}, locked: false })
+  new Usage({
+    at,
+    session: new UsageWindow({ pct: 10, resetsAt: null }),
+    weekly: null,
+    models: {},
+    locked: false,
+  })
 
 const event = (at: number, message: string) => new JugglerEvent({ at, level: "info", account: null, message })
 
