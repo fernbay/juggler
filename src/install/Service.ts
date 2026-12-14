@@ -66,7 +66,7 @@ const cronLine = (daemon: Daemon): string =>
 export const renderUnit = (daemon: Daemon): string =>
   [
     "[Unit]",
-    "Description=juggler daemon: probes Claude account usage",
+    "Description=juggler daemon: probes subscription usage",
     "",
     "[Service]",
     "Type=exec",

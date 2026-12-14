@@ -12,7 +12,7 @@
 # To keep it running while you are logged out: loginctl enable-linger "$USER"
 
 [Unit]
-Description=juggler daemon: reads Claude subscription usage for routing
+Description=juggler daemon: reads subscription usage for routing
 Documentation=https://github.com/fernbay/juggler
 
 [Service]
