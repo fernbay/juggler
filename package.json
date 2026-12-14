@@ -1,14 +1,18 @@
 {
   "name": "@fernbay/juggler",
   "version": "0.1.1",
-  "description": "Route Claude Code sessions across several Claude subscriptions by live usage, with limits you choose.",
+  "description": "Start Claude Code, Codex and Antigravity sessions on the subscription with the most room, by live usage, with limits you choose.",
   "keywords": [
     "anthropic",
+    "antigravity",
     "claude",
     "claude-code",
     "cli",
+    "codex",
     "effect",
+    "gemini",
     "mcp",
+    "openai",
     "rate-limits",
     "usage"
   ],

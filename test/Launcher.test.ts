@@ -54,6 +54,52 @@ describe("Launcher.run", () => {
     ),
   )
 
+  it.effect("starts the provider's own command with --model and its directory when given none", () =>
+    run(
+      Effect.gen(function* () {
+        const { gpt, launch, session, notices } = yield* setup
+        // The fake exits with its first argument as the code, which is --model here.
+        yield* launch({ model: "gpt-6.3-astra", command: [] })
+        const { args, env } = yield* session
+        assert.strictEqual(args, "--model gpt-6.3-astra")
+        assert.strictEqual(env["CODEX_HOME"], gpt.dir)
+        assert.strictEqual(env["CLAUDE_CONFIG_DIR"], "unset")
+        assert.strictEqual(env["JUGGLER_ACCOUNT"], "gpt")
+        assert.strictEqual(env["ANTHROPIC_MODEL"], "unset")
+        assert.deepStrictEqual(notices, [])
+      }),
+    ),
+  )
+
+  it.effect("routes a Codex session without consulting ANTHROPIC_MODEL", () =>
+    run(
+      Effect.gen(function* () {
+        const { launch, session, notices } = yield* setup
+        yield* withEnv({ ANTHROPIC_MODEL: "opus", CLAUDE_CODE_USE_BEDROCK: "1" })
+        const code = yield* launch({ provider: "codex", command: [] }).pipe(
+          Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv()),
+        )
+        assert.strictEqual(code, 0)
+        assert.strictEqual((yield* session).args, "")
+        assert.strictEqual((yield* session).env["JUGGLER_ACCOUNT"], "gpt")
+        assert.deepStrictEqual(notices, [])
+      }),
+    ),
+  )
+
+  it.effect("routes a known CLI to its provider, and refuses it for another provider", () =>
+    run(
+      Effect.gen(function* () {
+        const { codex, launch, session } = yield* setup
+        yield* launch({ command: [codex] })
+        assert.strictEqual((yield* session).env["JUGGLER_ACCOUNT"], "gpt")
+        const exit = yield* Effect.exit(launch({ provider: "claude", command: [codex, "exec"] }))
+        assert.isTrue(Exit.isFailure(exit))
+        assert.include(String(exit), "is the codex CLI and cannot start on a claude account")
+      }),
+    ),
+  )
+
   it.effect("removes credentials that would replace the account's login, with one notice", () =>
     run(
       Effect.gen(function* () {

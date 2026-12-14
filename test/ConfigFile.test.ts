@@ -95,6 +95,28 @@ describe("ConfigStore validation", () => {
       'accounts[0].dir: write "default" for ~/.claude',
     ],
     [
+      "dir naming ~/.codex for codex",
+      '[[accounts]]\nname = "gpt"\nprovider = "codex"\ndir = "~/.codex"\n',
+      'accounts[0].dir: write "default" for ~/.codex',
+    ],
+    [
+      "dir naming HOME for agy",
+      '[[accounts]]\nname = "g"\nprovider = "agy"\ndir = "~"\n',
+      'accounts[0].dir: write "default" for ~',
+    ],
+    [
+      "unknown provider",
+      '[[accounts]]\nname = "x"\nprovider = "openai"\ndir = "default"\n',
+      "accounts[0].provider: Expected",
+    ],
+    ["unknown command key", "[commands]\ngemini = 'x'\n", "commands.gemini: unknown key"],
+    ["empty command", "[commands]\ncodex = ''\n", "commands.codex: Expected"],
+    [
+      "duplicate dir within a provider",
+      '[[accounts]]\nname = "a"\nprovider = "codex"\ndir = "default"\n[[accounts]]\nname = "b"\nprovider = "codex"\ndir = "default"\n',
+      'accounts[1].dir: already used by account "a"',
+    ],
+    [
       "duplicate name",
       `${one("")}[[accounts]]\nname = "work"\ndir = "/srv/b"\n`,
       'accounts[1].name: "work" is used by an earlier account',

@@ -7,6 +7,10 @@ import { StateStore } from "#services/StateStore.ts"
 
 const STDIN_TIMEOUT = "1 second"
 
+// The line is for Claude Code, and the current session is matched by CLAUDE_CONFIG_DIR.
+const claudeAccounts = (config: JugglerConfig) =>
+  config.accounts.filter((account) => account.provider === "claude")
+
 const LiveWindow = Schema.optional(
   Schema.NullOr(Schema.Struct({ used_percentage: Schema.optional(Schema.NullOr(Schema.Number)) })),
 )
@@ -63,7 +67,7 @@ const render = (
   live: Live,
   now: number,
 ): string => {
-  const segments = config.accounts
+  const segments = claudeAccounts(config)
     .filter((account) => account.enabled)
     .map((account) => segment(account, state, account.name === current, live, now))
   return `juggler ${segments.join("  ")}`.trimEnd()
@@ -89,7 +93,7 @@ const currentAccount = Effect.fn("Statusline.currentAccount")(function* (config:
   )
   const resolved = Option.map(dir, (value) => path.resolve(value))
   const target = Option.isNone(resolved) || resolved.value === claudeHome ? DEFAULT_DIR : resolved.value
-  return config.accounts.find((account) => account.dir === target)?.name ?? null
+  return claudeAccounts(config).find((account) => account.dir === target)?.name ?? null
 })
 
 export const line = Effect.gen(function* () {

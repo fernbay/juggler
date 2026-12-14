@@ -27,6 +27,7 @@ export const render = (config: JugglerConfig, at: Location): string => {
   const accounts = config.accounts.map((account) => [
     "[[accounts]]",
     line("name", account.name),
+    ...(account.provider === "claude" ? [] : [line("provider", account.provider)]),
     line("dir", tilde(account.dir, at.home)),
     line("weight", account.weight),
     line("enabled", account.enabled),
@@ -35,7 +36,8 @@ export const render = (config: JugglerConfig, at: Location): string => {
   const sections = [
     [
       `# juggler configuration. Every key is described in ${CONFIGURATION_DOC}`,
-      '# Account dirs are "default" (~/.claude) or an absolute path; limits on an account override [limits].',
+      '# Account dirs are "default" or an absolute path; limits on an account override [limits].',
+      '# provider is "claude" (the default), "codex" or "agy".',
     ],
     [
       "[routing]",
@@ -72,6 +74,14 @@ export const render = (config: JugglerConfig, at: Location): string => {
       line("enabled", config.keepalive.enabled),
       line("model", config.keepalive.model),
       line("claude", config.keepalive.claude),
+    ],
+    [
+      "# The command for each provider: juggler run starts it when given none, and juggler reads",
+      "# codex and agy usage through it.",
+      "[commands]",
+      line("claude", config.commands.claude),
+      line("codex", config.commands.codex),
+      line("agy", config.commands.agy),
     ],
     [
       "# Alert when a weekly or model window reaches near_full_pct; command, if set, runs for each alert.",

@@ -11,9 +11,11 @@ import {
   Schema,
 } from "effect"
 import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http"
+import { ChildProcessSpawner } from "effect/process"
 import pkg from "#package.json" with { type: "json" }
 import {
   type Account,
+  type Commands,
   ProbeFailed,
   type ProbeFailureReason,
   type Reading,
@@ -22,7 +24,9 @@ import {
 } from "#domain/Domain.ts"
 import { ConfigError } from "#domain/Errors.ts"
 import { familyOf } from "#domain/Model.ts"
+import { probeAgy, probeCodex } from "#services/CliUsage.ts"
 import { Credentials, type OAuthToken, refreshable } from "#services/Credentials.ts"
+import { Paths } from "#services/Paths.ts"
 
 export const DEFAULT_USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
 export const USER_AGENT = `juggler/${pkg.version}`
@@ -148,7 +152,7 @@ const usageUrl = Config.String("JUGGLER_USAGE_URL").pipe(
 export class UsageApi extends Context.Service<
   UsageApi,
   {
-    readonly probe: (account: Account) => Effect.Effect<Reading>
+    readonly probe: (account: Account, commands: Commands) => Effect.Effect<Reading>
   }
 >()("juggler/UsageApi") {
   static readonly layer = Layer.effect(
@@ -157,6 +161,8 @@ export class UsageApi extends Context.Service<
       const url = yield* usageUrl
       const client = yield* HttpClient.HttpClient
       const credentials = yield* Credentials
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+      const { home } = yield* Paths
 
       const request = (token: Redacted.Redacted) =>
         HttpClientRequest.get(url).pipe(
@@ -187,8 +193,14 @@ export class UsageApi extends Context.Service<
           }),
         )
 
-      const probe = Effect.fn("UsageApi.probe")(function* (account: Account) {
+      const probe = Effect.fn("UsageApi.probe")(function* (account: Account, commands: Commands) {
         const at = yield* Clock.currentTimeMillis
+        if (account.provider !== "claude") {
+          const cli = account.provider === "codex" ? probeCodex : probeAgy
+          return yield* cli(account, commands[account.provider], home, at).pipe(
+            Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+          )
+        }
         return yield* credentials.read(account).pipe(
           Effect.mapError((error) => failed(at, "no_credentials", error.message)),
           Effect.flatMap((token) =>

@@ -1,21 +1,24 @@
-import { Clock, Console, Effect, FileSystem, Predicate, Result, Schema } from "effect"
+import { Clock, Console, Effect, FileSystem, Path, Predicate, Result, Schema } from "effect"
 import { Command } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import {
   type Account,
   DEFAULT_DIR,
+  defaultCommands,
   type JugglerConfig,
   type ProbeFailed,
   type Reading,
 } from "#domain/Domain.ts"
 import type { ConfigError, CredentialsError } from "#domain/Errors.ts"
 import { shellQuote, span, tilde } from "#domain/Format.ts"
+import { type Provider, providers } from "#domain/Provider.ts"
 import * as Layers from "#cli/Layers.ts"
 import { EXIT_ERROR, ExitCode, jsonFlag, loginStep, plural, printJson, table } from "#cli/Output.ts"
 import { ConfigStore } from "#services/ConfigStore.ts"
 import { overriddenVars, providerVars } from "#services/AccountEnv.ts"
 import { Credentials, type OAuthToken, refreshable, SIGN_IN_WARN_WITHIN } from "#services/Credentials.ts"
 import { Paths } from "#services/Paths.ts"
+import { accountDir } from "#services/ConfigFile.ts"
 import { StateStore } from "#services/StateStore.ts"
 import { UsageApi } from "#services/UsageApi.ts"
 import pkg from "#package.json" with { type: "json" }
@@ -116,15 +119,19 @@ const probeNext = (
   switch (failure.reason) {
     case "no_credentials":
     case "signed_out":
-      return loginStep(dirOf(account))
+      return loginStep(account)
     case "unauthorized":
-      return canRefresh ? refreshStep(account, keepalive) : loginStep(dirOf(account))
+      return canRefresh ? refreshStep(account, keepalive) : loginStep(account)
     case "http_error":
-      return "the endpoint answered with an error; try again in a few minutes"
+      return "the usage service answered with an error; try again in a few minutes"
     case "network":
       return "check the network connection and any proxy settings"
     case "bad_response":
-      return "the undocumented endpoint may have changed; check for a newer juggler"
+      return account.provider === "claude"
+        ? "the undocumented endpoint may have changed; check for a newer juggler"
+        : `the ${account.provider} usage output may have changed; check for a newer juggler`
+    case "unavailable":
+      return `install ${providers[account.provider].product}, or set commands.${account.provider} in the config`
   }
 }
 
@@ -144,7 +151,7 @@ const probeCheck = (account: Account, reading: Reading, canRefresh: boolean, kee
 const credentialsNext = (account: Account, error: CredentialsError): string =>
   error.reason === "keychain"
     ? "juggler reads macOS logins with the security command; check that security runs, or put the login in a .credentials.json in the account's directory"
-    : loginStep(dirOf(account))
+    : loginStep(account)
 
 const accountCheck = Effect.fnUntraced(function* (
   account: Account,
@@ -153,15 +160,24 @@ const accountCheck = Effect.fnUntraced(function* (
   login: Login | undefined,
   reading: Reading | undefined,
 ) {
-  if (!account.enabled || login === undefined) return check("ok", account.name, "disabled, not checked")
+  if (!account.enabled) return check("ok", account.name, "disabled, not checked")
   const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const paths = yield* Paths
   const isDefault = account.dir === DEFAULT_DIR
-  const dir = isDefault ? paths.claudeHome : account.dir
-  const relogin = loginStep(dirOf(account))
+  const dir = accountDir(account, { path, home: paths.home })
+  const relogin = loginStep(account)
 
   if (!(yield* fs.exists(dir).pipe(Effect.orElseSucceed(() => false)))) {
     return check("fail", account.name, `${tilde(dir, paths.home)} does not exist`, relogin)
+  }
+  // Codex and agy read their own logins, so their probe is the whole check.
+  if (login === undefined) {
+    const found =
+      reading === undefined
+        ? check("fail", "", "no login", relogin)
+        : probeCheck(account, reading, false, false)
+    return combine(account.name, [check("ok", "", account.provider), found])
   }
   const findings: Array<Check> = []
   if (!isDefault && (yield* sameDirectory(dir, paths.claudeHome))) {
@@ -215,7 +231,8 @@ const probeAll = Effect.fnUntraced(function* (config: JugglerConfig) {
     (account) => credentials.exists(account),
   )
   const api = yield* UsageApi
-  const probe = (account: Account) => Effect.map(api.probe(account), (reading) => ({ account, reading }))
+  const probe = (account: Account) =>
+    Effect.map(api.probe(account, config.commands), (reading) => ({ account, reading }))
   return yield* Effect.forEach(ready, probe, { concurrency: "unbounded" })
 }, Effect.provide(UsageApi.layer))
 
@@ -265,29 +282,41 @@ const daemonCheck = Effect.fnUntraced(function* (interval: number, now: number) 
     : check("ok", "daemon", `last probe ${span(age)} ago`)
 })
 
-const claudeCheck = Effect.fnUntraced(function* (command: string) {
+const cliCheck = Effect.fnUntraced(function* (subject: string, command: string, fix: string) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   return yield* spawner.string(ChildProcess.make(command, ["--version"], { stdin: "ignore" })).pipe(
     Effect.timeout("10 seconds"),
     Effect.match({
-      onSuccess: (output) => check("ok", "claude", output.trim().split("\n")[0] || command),
-      onFailure: () =>
-        check(
-          "fail",
-          "claude",
-          `could not run ${command} --version`,
-          command === "claude"
-            ? "install Claude Code and put claude on PATH"
-            : "fix keepalive.claude in the config",
-        ),
+      onSuccess: (output) => check("ok", subject, output.trim().split("\n")[0] || command),
+      onFailure: () => check("fail", subject, `could not run ${command} --version`, fix),
     }),
   )
 })
 
+// Claude is checked even without a config, since it is what juggler run starts by default.
+const cliChecks = (config: JugglerConfig | null) => {
+  const used = new Set<Provider>(["claude"])
+  for (const account of config?.accounts ?? []) if (account.enabled) used.add(account.provider)
+  const commands = config?.commands ?? defaultCommands
+  const checks = [...used].map((provider) =>
+    cliCheck(
+      provider,
+      commands[provider],
+      commands[provider] === defaultCommands[provider]
+        ? `install ${providers[provider].product} and put ${provider} on PATH`
+        : `fix commands.${provider} in the config`,
+    ),
+  )
+  if (config !== null && config.keepalive.enabled && config.keepalive.claude !== commands.claude) {
+    checks.push(cliCheck("keepalive", config.keepalive.claude, "fix keepalive.claude in the config"))
+  }
+  return Effect.all(checks)
+}
+
 const environmentChecks = Effect.gen(function* () {
   const set = yield* overriddenVars
-  const providers = yield* providerVars
-  if (set.length === 0 && providers.length === 0) {
+  const switches = yield* providerVars
+  if (set.length === 0 && switches.length === 0) {
     return [check("ok", "environment", "no API key, token or provider overrides")]
   }
   return [
@@ -299,7 +328,7 @@ const environmentChecks = Effect.gen(function* () {
         "juggler run removes it, but a claude started directly uses it instead of the account's login",
       ),
     ),
-    ...providers.map((name) =>
+    ...switches.map((name) =>
       check(
         "warn",
         "environment",
@@ -329,7 +358,7 @@ export const doctor = Command.make(
       const credentials = yield* Credentials
       const logins = new Map(
         yield* Effect.forEach(
-          config.accounts.filter((account) => account.enabled),
+          config.accounts.filter((account) => account.enabled && account.provider === "claude"),
           (account) =>
             Effect.map(Effect.result(credentials.read(account)), (login) => [account.name, login] as const),
         ),
@@ -349,27 +378,32 @@ export const doctor = Command.make(
           ),
         )),
       )
-      checks.push(
-        endpointCheck(
-          probes,
-          (account) => canRefreshLogin(logins.get(account.name), now),
-          config.keepalive.enabled,
-        ),
-      )
+      if (config.accounts.some((account) => account.provider === "claude")) {
+        const claudeProbes = Result.map(probes, (all) =>
+          all.filter(({ account }) => account.provider === "claude"),
+        )
+        checks.push(
+          endpointCheck(
+            claudeProbes,
+            (account) => canRefreshLogin(logins.get(account.name), now),
+            config.keepalive.enabled,
+          ),
+        )
+      }
     }
     checks.push(yield* daemonCheck(config?.interval ?? 180, now))
-    checks.push(yield* claudeCheck(config?.keepalive.claude ?? "claude"))
+    checks.push(...(yield* cliChecks(config)))
     checks.push(...(yield* environmentChecks))
 
     yield* json ? printJson(Report, { checks }) : Console.log(render(checks))
     if (checks.some((c) => c.level === "fail")) return yield* new ExitCode({ code: EXIT_ERROR })
   }),
 ).pipe(
-  Command.withShortDescription("Check logins, tokens, the endpoint, the daemon and Claude Code"),
+  Command.withShortDescription("Check logins, tokens, usage probes, the daemon and the CLIs"),
   Command.withDescription(
-    "Check the runtime, the config, every account's login, token and sign-in, the usage endpoint " +
-      "(one probe per account), the daemon, Claude Code and the environment. Each line says ok, warn or fail, " +
-      "with the next step. Exits with 1 when anything fails.",
+    "Check the runtime, the config, every account's login and one usage probe for each, a Claude " +
+      "login's token and sign-in, the Claude usage endpoint, the daemon, each provider's CLI and the " +
+      "environment. Each line says ok, warn or fail, with the next step. Exits with 1 when anything fails.",
   ),
   Command.provide(Layers.routing),
 )

@@ -29,8 +29,9 @@ import { ConfigStore } from "#services/ConfigStore.ts"
 import { Credentials, type OAuthToken, SIGN_IN_WARN_WITHIN } from "#services/Credentials.ts"
 import { holdDaemonLock } from "#services/DaemonLock.ts"
 import { Keepalive } from "#services/Keepalive.ts"
+import { providers } from "#domain/Provider.ts"
 import { Paths } from "#services/Paths.ts"
-import { deadLogin, StateStore, withReading } from "#services/StateStore.ts"
+import { failsEverySession, StateStore, withReading } from "#services/StateStore.ts"
 import { UsageApi } from "#services/UsageApi.ts"
 
 const MARKER_RECHECK_AFTER = 10 * MINUTE
@@ -62,13 +63,19 @@ const isOpen = (
       withCredentials: new Set([account.name]),
     },
     family,
+    account.provider,
   ).some((verdict) => verdict.account === account.name && verdict.open && !verdict.unknown)
+
+// agy reports no account-wide week, only the family's own.
+const weekOf = (reading: Usage, family: string | null): UsageWindow | undefined =>
+  reading.weekly ?? (family === null ? undefined : reading.models[family])
 
 const hasRoom = (reading: Usage, family: string | null) => {
   const window: UsageWindow | undefined = family === null ? undefined : reading.models[family]
+  const week = weekOf(reading, family)
   return (
-    reading.weekly !== null &&
-    reading.weekly.pct < EARLY_CLEAR_BELOW_PCT &&
+    week !== undefined &&
+    week.pct < EARLY_CLEAR_BELOW_PCT &&
     (window === undefined || window.pct < EARLY_CLEAR_BELOW_PCT)
   )
 }
@@ -98,13 +105,18 @@ export class Daemon extends Context.Service<
 
       // A stated reset far ahead may not match the reading. Clearing early at most once per stated
       // reset keeps a wrong reset from closing the account for days, and honours a repeated limit.
-      const clearEarly = Effect.fnUntraced(function* (state: StateFile, marker: Marker, reading: Usage) {
+      const clearEarly = Effect.fnUntraced(function* (
+        state: StateFile,
+        marker: Marker,
+        reading: Usage,
+        family: string | null,
+      ) {
         const statedReset = marker.statedReset ?? 0
         const key = `early.${markerKey(marker)}`
         if (
           statedReset - marker.setAt <= EARLY_CLEAR_RESET_OVER ||
           reading.at - marker.setAt < EARLY_CLEAR_AFTER ||
-          !hasRoom(reading, marker.family) ||
+          !hasRoom(reading, family) ||
           state.alerted[key] === statedReset
         ) {
           return
@@ -119,7 +131,7 @@ export class Daemon extends Context.Service<
           "warn",
           marker.account,
           `${marker.family ?? "all models"} limit cleared before its stated reset ${stamp(statedReset)}: ` +
-            `weekly at ${pct(reading.weekly?.pct ?? 0)}; another limit before then is honoured`,
+            `weekly at ${pct(weekOf(reading, family)?.pct ?? 0)}; another limit before then is honoured`,
         )
       })
 
@@ -132,7 +144,12 @@ export class Daemon extends Context.Service<
         const markers = (yield* store.markers).filter((m) => m.account === account.name)
         for (const marker of markers) {
           if (marker.statedReset !== null && reading.at < marker.statedReset) {
-            yield* clearEarly(state, marker, reading)
+            yield* clearEarly(
+              state,
+              marker,
+              reading,
+              marker.family ?? providers[account.provider].defaultFamily,
+            )
           } else if (
             reading.at - marker.setAt >= MARKER_RECHECK_AFTER &&
             isOpen(config, state, account, reading, marker.family) &&
@@ -201,8 +218,8 @@ export class Daemon extends Context.Service<
           yield* alerts.emit(
             "warn",
             name,
-            deadLogin(reading)
-              ? `usage probe failed (${reading.reason}); no new sessions until the login works again`
+            failsEverySession(reading)
+              ? `usage probe failed (${reading.reason}: ${reading.detail}); no new sessions until a probe succeeds`
               : `usage probe failed (${reading.reason}); keeping the last reading for up to ${config.staleAfter} s`,
           )
         }
@@ -214,7 +231,7 @@ export class Daemon extends Context.Service<
         account: Account,
       ) {
         const token = yield* Effect.option(credentials.read(account))
-        const reading = yield* usage.probe(account)
+        const reading = yield* usage.probe(account, config.commands)
         yield* store.appendSample(account.name, reading)
         yield* recordReading(config, account, reading)
         if (Option.isSome(token)) {

@@ -5,6 +5,7 @@ import {
   AccountName,
   Ceilings,
   DEFAULT_DIR,
+  defaultCommands,
   JugglerConfig,
   ModelRule,
   Percent,
@@ -13,6 +14,7 @@ import {
 import { ConfigError } from "#domain/Errors.ts"
 import { tilde } from "#domain/Format.ts"
 import { familyOf } from "#domain/Model.ts"
+import { Provider, providers } from "#domain/Provider.ts"
 
 export interface Location {
   readonly path: Path.Path
@@ -49,6 +51,7 @@ const FileSchema = Schema.Struct({
     Schema.Array(
       Schema.Struct({
         name: AccountName,
+        provider: optional(Provider),
         dir: Schema.NonEmptyString,
         weight: optional(Account.fields.weight),
         enabled: optional(Schema.Boolean),
@@ -69,6 +72,13 @@ const FileSchema = Schema.Struct({
       claude: optional(Schema.NonEmptyString),
     }),
   ),
+  commands: optional(
+    Schema.Struct({
+      claude: optional(Schema.NonEmptyString),
+      codex: optional(Schema.NonEmptyString),
+      agy: optional(Schema.NonEmptyString),
+    }),
+  ),
   alerts: optional(
     Schema.Struct({ near_full_pct: optional(Percent), command: optional(Schema.NonEmptyString) }),
   ),
@@ -81,7 +91,7 @@ const defaults = {
   strategy: "balance",
   interval: 180,
   staleAfter: 1800,
-  keepalive: { enabled: true, model: "haiku", claude: "claude" },
+  keepalive: { enabled: true, model: "haiku", claude: defaultCommands.claude },
   alerts: { nearFullPct: 90, command: null },
 } as const
 
@@ -131,6 +141,15 @@ const expandDir = (dir: string, at: Location): string | null => {
   return at.path.isAbsolute(expanded) ? at.path.resolve(expanded) : null
 }
 
+export const defaultHome = (provider: Provider, at: Pick<Location, "path" | "home">): string =>
+  at.path.join(at.home, providers[provider].home)
+
+export const accountDir = (
+  account: Pick<Account, "provider" | "dir">,
+  at: Pick<Location, "path" | "home">,
+): string => (account.dir === DEFAULT_DIR ? defaultHome(account.provider, at) : account.dir)
+
+// Two accounts of different providers may share a directory: an agy HOME can hold a Claude login.
 const accountProblems = (file: FileSchema, at: Location): Array<string> => {
   const accounts = file.accounts ?? []
   const owners = new Map<string, string>()
@@ -139,16 +158,18 @@ const accountProblems = (file: FileSchema, at: Location): Array<string> => {
     if (accounts.findIndex((other) => other.name === account.name) < i) {
       found.push(`accounts[${i}].name: "${account.name}" is used by an earlier account`)
     }
+    const provider = account.provider ?? "claude"
     const dir = expandDir(account.dir, at)
-    const owner = dir === null ? undefined : owners.get(dir)
+    const key = `${provider}:${dir === DEFAULT_DIR ? defaultHome(provider, at) : dir}`
+    const owner = dir === null ? undefined : owners.get(key)
     if (dir === null) {
       found.push(`accounts[${i}].dir: must be "default" or an absolute path, got "${account.dir}"`)
-    } else if (dir === at.claudeHome) {
+    } else if (dir === defaultHome(provider, at)) {
       found.push(`accounts[${i}].dir: write "default" for ${tilde(dir, at.home)}`)
     } else if (owner !== undefined) {
       found.push(`accounts[${i}].dir: already used by account "${owner}"`)
     } else {
-      owners.set(dir, account.name)
+      owners.set(key, account.name)
     }
     return found
   })
@@ -175,12 +196,14 @@ const problems = (file: FileSchema, at: Location): Array<string> => {
 
 const toConfig = (configPath: string, file: FileSchema, at: Location): JugglerConfig => {
   const base = ceilings(file.limits ?? {}, Ceilings.defaults)
+  const commands = { ...defaultCommands, ...file.commands }
   return new JugglerConfig({
     path: configPath,
     accounts: (file.accounts ?? []).map(
       (account) =>
         new Account({
           name: account.name,
+          provider: account.provider ?? "claude",
           dir: expandDir(account.dir, at) ?? account.dir,
           weight: account.weight ?? 1,
           enabled: account.enabled ?? true,
@@ -199,7 +222,8 @@ const toConfig = (configPath: string, file: FileSchema, at: Location): JugglerCo
     defaults: base,
     interval: file.daemon?.interval ?? defaults.interval,
     staleAfter: file.daemon?.stale_after ?? defaults.staleAfter,
-    keepalive: { ...defaults.keepalive, ...file.keepalive },
+    keepalive: { ...defaults.keepalive, claude: commands.claude, ...file.keepalive },
+    commands,
     alerts: {
       nearFullPct: file.alerts?.near_full_pct ?? defaults.alerts.nearFullPct,
       command: file.alerts?.command ?? null,

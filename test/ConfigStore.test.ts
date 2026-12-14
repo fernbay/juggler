@@ -19,9 +19,54 @@ describe("ConfigStore defaults", () => {
         assert.strictEqual(config.interval, 180)
         assert.strictEqual(config.staleAfter, 1800)
         assert.deepStrictEqual(config.keepalive, { enabled: true, model: "haiku", claude: "claude" })
+        assert.deepStrictEqual(config.commands, { claude: "claude", codex: "codex", agy: "agy" })
         assert.deepStrictEqual(config.alerts, { nearFullPct: 90, command: null })
         assert.deepStrictEqual(config.accounts, [account("work", "default")])
         assert.deepStrictEqual(config, store.initial([account("work", "default")]))
+      }),
+    ),
+  )
+
+  it.effect("reads providers and commands, and lets accounts of different providers share a dir", () =>
+    run(
+      Effect.gen(function* () {
+        const { loadText, home, store } = yield* setup
+        const config = yield* loadText(
+          [
+            "[commands]",
+            'claude = "/opt/claude"',
+            'codex = "/opt/codex"',
+            "[[accounts]]",
+            'name = "plan"',
+            'dir = "default"',
+            "[[accounts]]",
+            'name = "gpt"',
+            'provider = "codex"',
+            'dir = "default"',
+            "[[accounts]]",
+            'name = "g"',
+            'provider = "agy"',
+            'dir = "~/.agy-g"',
+            "[[accounts]]",
+            'name = "g-claude"',
+            'dir = "~/.agy-g"',
+            "",
+          ].join("\n"),
+        )
+        assert.deepStrictEqual(
+          config.accounts.map((a) => [a.name, a.provider, a.dir]),
+          [
+            ["plan", "claude", "default"],
+            ["gpt", "codex", "default"],
+            ["g", "agy", `${home}/.agy-g`],
+            ["g-claude", "claude", `${home}/.agy-g`],
+          ],
+        )
+        assert.deepStrictEqual(config.commands, { claude: "/opt/claude", codex: "/opt/codex", agy: "agy" })
+        // keepalive starts the same Claude Code as run unless it names its own.
+        assert.strictEqual(config.keepalive.claude, "/opt/claude")
+        yield* store.save(config)
+        assert.deepStrictEqual(yield* store.load, config)
       }),
     ),
   )

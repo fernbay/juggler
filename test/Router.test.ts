@@ -83,8 +83,8 @@ describe("verdicts: unknown accounts", () => {
       config: three,
       readings: { a: usage({ weekly: window(40, 60) }), b: usage({ weekly: window(70, 10) }) },
     })
-    expect(verdicts(routeInput, null).map((v) => v.weight)).toEqual([1, 3, 4])
-    expect(verdicts(routeInput, null)[2]?.why).toBe("no reading, average share")
+    expect(verdicts(routeInput, null, "claude").map((v) => v.weight)).toEqual([1, 3, 4])
+    expect(verdicts(routeInput, null, "claude")[2]?.why).toBe("no reading, average share")
   })
 
   it("ignore closed accounts in the average", () => {
@@ -92,16 +92,16 @@ describe("verdicts: unknown accounts", () => {
       config: three,
       readings: { a: usage({ weekly: window(40, 60) }), b: usage({ weekly: window(100) }) },
     })
-    expect(verdicts(routeInput, null).map((v) => v.weight)).toEqual([1, 0, 2])
+    expect(verdicts(routeInput, null, "claude").map((v) => v.weight)).toEqual([1, 0, 2])
   })
 
   it("get 1.0 when nothing is known", () => {
-    expect(verdicts(input({ config: three }), null).map((v) => v.weight)).toEqual([1, 1, 2])
+    expect(verdicts(input({ config: three }), null, "claude").map((v) => v.weight)).toEqual([1, 1, 2])
   })
 
   it("get 1.0 when every known account is closed", () => {
     const routeInput = input({ config: three, readings: { a: usage({ locked: true }) } })
-    expect(verdicts(routeInput, null).map((v) => v.weight)).toEqual([0, 1, 2])
+    expect(verdicts(routeInput, null, "claude").map((v) => v.weight)).toEqual([0, 1, 2])
   })
 })
 

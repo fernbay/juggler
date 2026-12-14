@@ -118,6 +118,7 @@ sandboxed("juggler cli", (it) => {
         const shell = yield* juggler(["pick", "--client", "nightly", "--model", "sonnet", "--shell"])
         assert.include(shell.stdout, `export JUGGLER_ACCOUNT=${decision.account}`)
         assert.include(shell.stdout, "export ANTHROPIC_MODEL=sonnet")
+        assert.notInclude(shell.stdout, "HOME")
 
         const both = yield* juggler(["pick", "--json", "--shell"])
         assert.strictEqual(both.code, 2)

@@ -53,7 +53,7 @@ export class Keepalive extends Context.Service<
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      const { stateDir } = yield* Paths
+      const { stateDir, home } = yield* Paths
       const store = yield* StateStore
       const alerts = yield* Alerts
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
@@ -71,7 +71,7 @@ export class Keepalive extends Context.Service<
                 ["-p", "--model", config.keepalive.model, "Reply OK."],
                 {
                   cwd: workDir,
-                  env: { ...accountEnv(account), ...withoutProviders },
+                  env: { ...accountEnv(account, home), ...withoutProviders },
                   extendEnv: true,
                   stdin: "ignore",
                   stdout: "ignore",
