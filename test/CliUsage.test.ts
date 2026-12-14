@@ -165,15 +165,15 @@ describe("probing through the CLI", () => {
         const path = yield* Path.Path
         const dir = yield* fs.makeTempDirectoryScoped({ prefix: "juggler-codex-" })
         const answer = limits({ primary: { usedPercent: 12, windowDurationMins: 300 } })
-        // Like codex app-server, it drops a request that is still queued when stdin closes. A read
-        // that ends at once is EOF, one that waits is a timeout; bash 3.2 (macOS) gives both status 1.
+        // Like codex app-server, it drops a request that is still queued when stdin closes. A timed-out
+        // read has status above 128, except in bash 3.2 (macOS), where only the time waited tells.
         const codex = yield* script(
           dir,
           "codex",
           [
             `echo "$$ $1 \${CODEX_HOME-unset}" > '${dir}/seen'`,
             "while IFS= read -r line; do",
-            `  case $line in *'"id":2'*) start=$SECONDS; read -r -t 3 _; [ $((SECONDS - start)) -ge 2 ] || exit 0; echo '{"method":"note"}'; echo '${answer}'; exec sleep 60;; esac`,
+            `  case $line in *'"id":2'*) start=$SECONDS; read -r -t 3 _; s=$?; [ $s -gt 128 ] || [ $((SECONDS - start)) -ge 2 ] || exit 0; echo '{"method":"note"}'; echo '${answer}'; exec sleep 60;; esac`,
             "done",
             "",
           ].join("\n"),

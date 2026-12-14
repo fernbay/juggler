@@ -9,13 +9,10 @@ the config file or the `--json` envelope; such changes are listed under **Change
 
 ## [0.2.1] - 2026-12-14
 
-The release build for 0.2.0 did not finish, so 0.2.0 was never published. 0.2.1 is the first
-published version with the changes listed under 0.2.0.
-
-### Fixed
-
-- A Codex probe test failed on macOS, whose bash 3.2 reports a read timeout with the same status as
-  the end of input. juggler itself is unchanged.
+The 0.2.0 release build stopped when no macOS Intel runner picked up one of its jobs, so 0.2.0 was
+never published. 0.2.1 is the first published version with the 0.2.0 changes listed below: Codex and
+Antigravity accounts, `--provider`, and the `[commands]` table. juggler itself is unchanged since
+0.2.0; a Codex probe test now also passes on macOS.
 
 ## [0.2.0] - 2026-12-14
 

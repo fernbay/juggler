@@ -15,8 +15,8 @@
 
    ```sh
    version=X.Y.Z
-   curl -fsSLO "https://github.com/rollhome/juggler/releases/download/v$version/fernbay-juggler-$version.tgz"
-   gh attestation verify "fernbay-juggler-$version.tgz" --repo rollhome/juggler
+   curl -fsSLO "https://github.com/fernbay/juggler/releases/download/v$version/fernbay-juggler-$version.tgz"
+   gh attestation verify "fernbay-juggler-$version.tgz" --repo fernbay/juggler
    npm publish "./fernbay-juggler-$version.tgz"
    ```
 
