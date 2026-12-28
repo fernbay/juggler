@@ -59,8 +59,8 @@
     "@types/node": "22.20.8",
     "effect": "4.2.1",
     "smol-toml": "1.9.1",
-    "typescript": "7.0.2",
-    "vite-plus": "1.10.0"
+    "typescript": "7.1.2",
+    "vite-plus": "1.11.1"
   },
   "engines": {
     "node": ">=22.19"
